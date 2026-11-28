@@ -233,6 +233,29 @@ impl Card {
             .filter(|u| !u.is_empty())
             .collect()
     }
+
+    fn other(&self) -> Vec<VCardEntry> {
+        self.0
+            .entries
+            .iter()
+            .filter(|e| {
+                !matches!(
+                    e.name,
+                    VCardProperty::Version
+                        | VCardProperty::N
+                        | VCardProperty::Fn
+                        | VCardProperty::Email
+                        | VCardProperty::Tel
+                        | VCardProperty::Nickname
+                        | VCardProperty::Org
+                        | VCardProperty::Adr
+                        | VCardProperty::Url
+                        | VCardProperty::Bday
+                )
+            })
+            .cloned()
+            .collect()
+    }
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Contact> {
@@ -251,6 +274,7 @@ pub fn decode(bytes: &[u8]) -> Result<Contact> {
         organizations: card.organizations(),
         postal_addresses: card.addresses(),
         urls: card.urls(),
+        other: card.other(),
     })
 }
 
@@ -374,6 +398,8 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
         entries.push(entry(VCardProperty::Url, vec![u.clone()]));
     }
 
+    entries.extend(c.other.iter().cloned());
+
     let mut out = String::new();
     VCard { entries }
         .write_to(&mut out, VCardVersion::V3_0)
@@ -421,6 +447,7 @@ mod tests {
                 ..PostalAddress::default()
             }],
             urls: vec!["http://x".into()],
+            other: vec![],
         }
     }
 
@@ -475,6 +502,24 @@ mod tests {
         assert!(out.lines().all(|l| l.len() <= 75));
         let decoded = decode(out.as_bytes()).unwrap();
         assert_eq!(decoded.urls, c.urls);
+    }
+
+    #[test]
+    fn keeps_unmanaged_properties() {
+        let card = "BEGIN:VCARD\nVERSION:3.0\nPRODID:-//Apple Inc.//EN\nN:;Bob;;;\nFN:Bob\n\
+            NOTE:met at the pub\nUID:abc-123\nCATEGORIES:friends\nX-ABUID:abc:ABPerson\n\
+            PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQ\nEND:VCARD\n";
+        let out = encode(&decode(card.as_bytes()).unwrap()).unwrap();
+        for line in [
+            "PRODID:-//Apple Inc.//EN",
+            "NOTE:met at the pub",
+            "UID:abc-123",
+            "CATEGORIES:friends",
+            "X-ABUID:abc:ABPerson",
+            "/9j/4AAQ",
+        ] {
+            assert!(out.contains(line), "{line} missing from:\n{out}");
+        }
     }
 
     #[test]

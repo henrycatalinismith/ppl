@@ -1,3 +1,4 @@
+use calcard_next::vcard::VCardEntry;
 use chrono::{Datelike, NaiveDate};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -70,6 +71,9 @@ pub struct Contact {
     pub organizations: Vec<String>,
     pub postal_addresses: Vec<PostalAddress>,
     pub urls: Vec<String>,
+    /// vCard properties ppl doesn't manage, such as PHOTO, NOTE and UID,
+    /// kept so that saving a contact doesn't lose them.
+    pub other: Vec<VCardEntry>,
 }
 
 impl Contact {
