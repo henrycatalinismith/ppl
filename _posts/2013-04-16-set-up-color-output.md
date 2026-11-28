@@ -5,7 +5,7 @@ layout: tip
 categories: [tips]
 permalink: /documentation/tips/set-up-color-output
 author_name: henrycatalinismith
-author_url: http://henry.catalinismith.com/
+author_url: https://henry.catalinismith.se/
 ---
 
 ppl provides a system for configuring the output of many of its commands in a
