@@ -18,6 +18,12 @@ jobs:
       - name: Install dependencies
         run: bundle install
 
+      - name: cargo fmt
+        run: cargo fmt --check
+
+      - name: cargo clippy
+        run: cargo clippy -- -D warnings
+
       - name: cargo test
         run: cargo test
 
