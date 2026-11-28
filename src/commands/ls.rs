@@ -2,6 +2,9 @@ use super::*;
 
 #[derive(Args)]
 pub(super) struct LsOptions {
+    /// only list contacts matching every filter, e.g. org:acme
+    #[arg(value_name = "field:value")]
+    filters: Vec<String>,
     /// specify a custom output format
     #[arg(long, value_name = "format")]
     format: Option<String>,
@@ -10,9 +13,41 @@ pub(super) struct LsOptions {
     pretty: Option<String>,
 }
 
+enum Filter {
+    Org(String),
+}
+
+impl Filter {
+    fn parse(s: &str) -> Result<Filter> {
+        let (field, value) = s
+            .split_once(':')
+            .ok_or_else(|| Error::Other(format!("invalid filter: {s} (expected field:value)")))?;
+        match field {
+            "org" => Ok(Filter::Org(value.to_lowercase())),
+            _ => Err(Error::Other(format!("unknown filter field: {field}"))),
+        }
+    }
+
+    fn matches(&self, contact: &Contact) -> bool {
+        match self {
+            Filter::Org(value) => contact
+                .organizations
+                .iter()
+                .any(|o| o.to_lowercase() == *value),
+        }
+    }
+}
+
 impl App {
     pub(super) fn ls(&self, options: &LsOptions) -> Result<bool> {
-        let book = self.storage()?.load_address_book()?;
+        let filters = options
+            .filters
+            .iter()
+            .map(|f| Filter::parse(f))
+            .collect::<Result<Vec<_>>>()?;
+        let mut book = self.storage()?.load_address_book()?;
+        book.contacts
+            .retain(|c| filters.iter().all(|f| f.matches(c)));
         let format = if let Some(preset) = options.pretty.as_deref() {
             let preset = self
                 .config

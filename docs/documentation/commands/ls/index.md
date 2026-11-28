@@ -11,13 +11,23 @@ ppl ls - List all contacts
 
 ### Synopsis
 
-    ppl ls [<options>]
+    ppl ls [<options>] [<field>:<value> ...]
         --format <format>  specify a custom output format
         --pretty <preset>  specify a preset output format
 
 ### Description
 
 List all the contacts in the address book.
+
+### Filtering
+
+Pass one or more `field:value` filters to only list matching contacts. Values
+are matched case-insensitively, and when several filters are given a contact
+must match all of them.
+
+    org:<name>   Organization
+
+For example, `ppl ls org:acme` lists everyone at Acme.
 
 ### Formatting Options
 
@@ -48,6 +58,9 @@ allow the format to be used by running `ppl ls --pretty age_info`.
     $ ppl ls
     jdoe: John Doe <jdoe@example.org>
     kdoe: Kent Doe <kdoe@example.org>
+
+    $ ppl ls org:acme
+    jdoe: John Doe <jdoe@example.org>
 
 ### See Also
 
