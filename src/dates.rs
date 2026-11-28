@@ -1,5 +1,4 @@
-//! Parses the birthday formats accepted by Ruby's `Date.parse` that people
-//! are likely to type.
+//! Parses the birthday formats that people are likely to type.
 
 use std::sync::LazyLock;
 
@@ -124,7 +123,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_like_ruby() {
+    fn parses_common_formats() {
         let today = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();
         let cases = [
             ("1980-02-03", Some("1980-02-03")),
