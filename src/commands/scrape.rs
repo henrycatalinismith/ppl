@@ -1,12 +1,5 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "scrape",
-    "Scrape contact details from stdin",
-    "usage: ppl scrape [<options>]",
-    ScrapeOptions::augment_args,
-);
-
 #[derive(Args)]
 pub(super) struct ScrapeOptions {
     /// Add contacts to the address book without prompting

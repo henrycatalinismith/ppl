@@ -1,29 +1,26 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "post",
-    "List, show or change postal addresses",
-    "usage: ppl post <contact> [address]",
-    PostOptions::augment_args,
-);
-
 #[derive(Args)]
 pub(super) struct PostOptions {
-    #[arg(short, long, value_name = "<street-address>")]
+    #[arg(value_name = "contact")]
+    pub(super) contact: Option<String>,
+    #[arg(value_name = "address")]
+    pub(super) address: Option<String>,
+    #[arg(short, long, value_name = "street-address")]
     street: Option<String>,
-    #[arg(short = 'z', long, value_name = "<postal-code>")]
+    #[arg(short = 'z', long, value_name = "postal-code")]
     postal_code: Option<String>,
-    #[arg(long, value_name = "<po-box>")]
+    #[arg(long, value_name = "po-box")]
     po_box: Option<String>,
-    #[arg(short, long, value_name = "<locality>")]
+    #[arg(short, long, value_name = "locality")]
     locality: Option<String>,
-    #[arg(short, long, value_name = "<region>")]
+    #[arg(short, long, value_name = "region")]
     region: Option<String>,
-    #[arg(short, long, value_name = "<country>")]
+    #[arg(short, long, value_name = "country")]
     country: Option<String>,
     #[arg(short, long)]
     delete: bool,
-    #[arg(short = 'm', long = "move", value_name = "<new-id>")]
+    #[arg(short = 'm', long = "move", value_name = "new-id")]
     new_id: Option<String>,
     /// mark address as preferred
     #[arg(short = 'p', long, overrides_with = "not_preferred")]
@@ -53,9 +50,9 @@ impl PostOptions {
 }
 
 impl App {
-    pub(super) fn post(&self, args: &[String], options: &PostOptions) -> Result<bool> {
+    pub(super) fn post(&self, options: &PostOptions) -> Result<bool> {
         let storage = self.storage()?;
-        let Some(id) = args.first() else {
+        let Some(id) = &options.contact else {
             let book = storage.load_address_book()?;
             line(&format::address_book_postal_addresses(
                 &book,
@@ -64,7 +61,7 @@ impl App {
             return Ok(true);
         };
         let mut contact = storage.require_contact(id)?;
-        let Some(address_id) = args.get(1) else {
+        let Some(address_id) = &options.address else {
             let output = format::contact_postal_addresses(&contact);
             if output.is_empty() {
                 return Ok(false);

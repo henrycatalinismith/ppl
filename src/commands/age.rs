@@ -1,16 +1,15 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "age",
-    "List or show contacts's ages",
-    "usage: ppl age",
-    opts::none,
-);
+#[derive(Args)]
+pub(super) struct AgeOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: Option<String>,
+}
 
 impl App {
-    pub(super) fn age(&self, args: &[String]) -> Result<bool> {
+    pub(super) fn age(&self, options: &AgeOptions) -> Result<bool> {
         let colors = self.colors("age");
-        match args.first() {
+        match &options.contact {
             None => {
                 let book = self.storage()?.load_address_book()?;
                 line(&format::address_book_ages(&book, &colors, self.today));

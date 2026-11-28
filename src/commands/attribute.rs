@@ -4,14 +4,15 @@ impl App {
     pub(super) fn attribute(
         &self,
         command: &str,
-        args: &[String],
+        contact: &Option<String>,
+        value: &Option<String>,
         delete: bool,
         no_color: bool,
         values: fn(&mut Contact) -> &mut Vec<String>,
     ) -> Result<bool> {
         let storage = self.storage()?;
         let mut colors = self.colors(command);
-        match (args.first(), args.get(1)) {
+        match (contact, value) {
             (None, _) => {
                 if no_color {
                     colors.clear();

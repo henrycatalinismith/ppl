@@ -1,15 +1,14 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "rm",
-    "Delete a contact",
-    "usage: ppl rm <contact>",
-    opts::none,
-);
+#[derive(Args)]
+pub(super) struct RmOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: String,
+}
 
 impl App {
-    pub(super) fn rm(&self, args: &[String]) -> Result<bool> {
-        let id = args.first().ok_or_else(|| usage("No contact specified"))?;
+    pub(super) fn rm(&self, options: &RmOptions) -> Result<bool> {
+        let id = &options.contact;
         let storage = self.storage()?;
         let contact = storage.require_contact(id)?;
         storage.delete_contact(&contact)?;

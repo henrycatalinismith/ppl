@@ -1,16 +1,16 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "mv",
-    "Rename a contact",
-    "usage: ppl mv <contact> <new ID>",
-    opts::none,
-);
+#[derive(Args)]
+pub(super) struct MvOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: String,
+    #[arg(value_name = "new-id")]
+    pub(super) new_id: String,
+}
 
 impl App {
-    pub(super) fn mv(&self, args: &[String]) -> Result<bool> {
-        let old_id = args.first().ok_or_else(|| usage("No contact specified"))?;
-        let new_id = args.get(1).ok_or_else(|| usage("No new ID specified"))?;
+    pub(super) fn mv(&self, options: &MvOptions) -> Result<bool> {
+        let (old_id, new_id) = (&options.contact, &options.new_id);
         let storage = self.storage()?;
         let mut contact = storage.require_contact(old_id)?;
         if storage.load_contact(new_id)?.is_some() {

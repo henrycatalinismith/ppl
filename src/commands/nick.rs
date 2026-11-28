@@ -1,14 +1,11 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "nick",
-    "List, show or change nicknames",
-    "usage: ppl nick <contact> [<nickname>]",
-    NickOptions::augment_args,
-);
-
 #[derive(Args)]
 pub(super) struct NickOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: Option<String>,
+    #[arg(value_name = "nickname")]
+    pub(super) nickname: Option<String>,
     /// delete nickname
     #[arg(short, long)]
     delete: bool,
@@ -18,9 +15,14 @@ pub(super) struct NickOptions {
 }
 
 impl App {
-    pub(super) fn nick(&self, args: &[String], options: &NickOptions) -> Result<bool> {
-        self.attribute("nick", args, options.delete, options.no_color, |c| {
-            &mut c.nicknames
-        })
+    pub(super) fn nick(&self, options: &NickOptions) -> Result<bool> {
+        self.attribute(
+            "nick",
+            &options.contact,
+            &options.nickname,
+            options.delete,
+            options.no_color,
+            |c| &mut c.nicknames,
+        )
     }
 }

@@ -1,33 +1,30 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "email",
-    "Show or change a contact's email address",
-    "usage: ppl email <contact> [<email-address>]",
-    EmailOptions::augment_args,
-);
-
 #[derive(Args)]
 pub(super) struct EmailOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: Option<String>,
+    #[arg(value_name = "email-address")]
+    pub(super) email_address: Option<String>,
     /// delete email address
     #[arg(short, long)]
-    delete: bool,
+    pub(super) delete: bool,
     /// mark address as preferred
     #[arg(short = 'p', long, overrides_with = "not_preferred")]
-    preferred: bool,
+    pub(super) preferred: bool,
     /// mark address as not preferred
     #[arg(short = 'P', long, overrides_with = "preferred")]
-    not_preferred: bool,
+    pub(super) not_preferred: bool,
     /// specify a custom output format
-    #[arg(long, value_name = "<format>")]
-    format: Option<String>,
+    #[arg(long, value_name = "format")]
+    pub(super) format: Option<String>,
 }
 
 impl App {
-    pub(super) fn email(&self, args: &[String], options: &EmailOptions) -> Result<bool> {
+    pub(super) fn email(&self, options: &EmailOptions) -> Result<bool> {
         let storage = self.storage()?;
         let colors = self.colors("email");
-        match (args.first(), args.get(1)) {
+        match (&options.contact, &options.email_address) {
             (None, _) => {
                 let book = storage.load_address_book()?;
                 line(&format::address_book_email_addresses(&book, &colors));

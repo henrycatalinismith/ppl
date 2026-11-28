@@ -4,7 +4,6 @@ mod attribute;
 mod bday;
 mod completion;
 mod email;
-mod help;
 mod init;
 mod ls;
 mod mutt;
@@ -34,119 +33,149 @@ use crate::dates;
 use crate::entity::{AddressBook, Contact, EmailAddress, Name, PhoneNumber, PostalAddress};
 use crate::error::{Error, Result};
 use crate::format::{self, Colors};
-use clap::{ArgMatches, Args};
+use clap::error::ErrorKind;
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 
-use crate::opts::{self, preferred, Augment, Outcome};
 use crate::storage::{Git, Storage};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-pub struct Command {
-    pub name: &'static str,
-    pub description: &'static str,
-    pub kind: Kind,
+#[derive(Parser)]
+#[command(
+    name = "ppl",
+    version,
+    subcommand_required = true,
+    arg_required_else_help = true
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Cmd,
 }
 
-pub enum Kind {
-    Builtin {
-        banner: &'static str,
-        args: Augment,
-    },
-    /// Runs a shell command in the address book directory.
-    External(&'static str),
+#[derive(Subcommand)]
+enum Cmd {
+    /// Add a new contact
+    Add(add::AddOptions),
+    /// List or show contacts's ages
+    Age(age::AgeOptions),
+    /// List, show or change birthdays
+    Bday(bday::BdayOptions),
+    /// Output shell completion function
+    Completion(completion::CompletionOptions),
+    /// Show or change a contact's email address
+    Email(email::EmailOptions),
+    /// Execute 'git grep' in the address book directory
+    #[command(disable_help_flag = true)]
+    Grep(Passthrough),
+    /// Create an empty address book
+    Init(init::InitOptions),
+    /// List all contacts
+    Ls(ls::LsOptions),
+    /// Integration with mutt's query_command
+    Mutt(mutt::MuttOptions),
+    /// Rename a contact
+    Mv(mv::MvOptions),
+    /// List, show or change names
+    Name(name::NameOptions),
+    /// List, show or change nicknames
+    Nick(nick::NickOptions),
+    /// List, show or change organizations
+    Org(org::OrgOptions),
+    /// List, show or change phone numbers
+    Phone(phone::PhoneOptions),
+    /// List, show or change postal addresses
+    Post(post::PostOptions),
+    /// Execute 'git pull' in the address book directory
+    #[command(disable_help_flag = true)]
+    Pull(Passthrough),
+    /// Execute 'git push' in the address book directory
+    #[command(disable_help_flag = true)]
+    Push(Passthrough),
+    /// Execute 'git remote' in the address book directory
+    #[command(disable_help_flag = true)]
+    Remote(Passthrough),
+    /// Delete a contact
+    Rm(rm::RmOptions),
+    /// Scrape contact details from stdin
+    Scrape(scrape::ScrapeOptions),
+    /// Interactive mode
+    Shell,
+    /// Display the full details of a contact
+    Show(show::ShowOptions),
+    /// List, show or change URLs
+    Url(url::UrlOptions),
+    /// Display ppl version information
+    Version,
+    /// An alias from the `[alias]` section of the config file.
+    #[command(external_subcommand)]
+    Alias(Vec<String>),
 }
 
-const fn builtin(
-    name: &'static str,
-    description: &'static str,
-    banner: &'static str,
-    args: Augment,
-) -> Command {
-    Command {
-        name,
-        description,
-        kind: Kind::Builtin { banner, args },
+/// Arguments handed through untouched to a git command.
+#[derive(Args)]
+struct Passthrough {
+    #[arg(
+        trailing_var_arg = true,
+        allow_hyphen_values = true,
+        value_name = "args"
+    )]
+    args: Vec<String>,
+}
+
+fn cli() -> clap::Command {
+    let mut command = Cli::command().mut_subcommands(|s| s.infer_long_args(true));
+    command.build();
+    command
+}
+
+/// Combines a `--preferred`/`--not-preferred` pair into one optional value.
+fn preferred(preferred: bool, not_preferred: bool) -> Option<bool> {
+    match (preferred, not_preferred) {
+        (true, _) => Some(true),
+        (_, true) => Some(false),
+        _ => None,
     }
 }
 
-const fn external(name: &'static str, command: &'static str, description: &'static str) -> Command {
-    Command {
-        name,
-        description,
-        kind: Kind::External(command),
-    }
-}
-
-pub const COMMANDS: &[Command] = &[
-    add::COMMAND,
-    age::COMMAND,
-    bday::COMMAND,
-    completion::COMMAND,
-    email::COMMAND,
-    external(
-        "grep",
-        "git grep",
-        "Execute 'git grep' in the address book directory",
-    ),
-    help::COMMAND,
-    init::COMMAND,
-    ls::COMMAND,
-    mutt::COMMAND,
-    mv::COMMAND,
-    name::COMMAND,
-    nick::COMMAND,
-    org::COMMAND,
-    phone::COMMAND,
-    post::COMMAND,
-    external(
-        "pull",
-        "git pull",
-        "Execute 'git pull' in the address book directory",
-    ),
-    external(
-        "push",
-        "git push",
-        "Execute 'git push' in the address book directory",
-    ),
-    external(
-        "remote",
-        "git remote",
-        "Execute 'git remote' in the address book directory",
-    ),
-    rm::COMMAND,
-    scrape::COMMAND,
-    shell::COMMAND,
-    show::COMMAND,
-    url::COMMAND,
-    version::COMMAND,
-];
-
-fn find_command(name: &str) -> Option<&'static Command> {
-    COMMANDS.iter().find(|c| c.name == name)
-}
-
-/// What the first argument resolved to.
-enum Route {
-    Command(&'static Command),
+/// What the command line resolved to.
+enum Parsed {
+    /// A builtin or git command, with the name it was parsed under.
+    Command(String, Cmd),
     /// A `!`-prefixed alias, which runs its value as a shell command.
-    Alias(String),
+    Shell(String, Vec<String>),
 }
 
-fn route(argument: Option<&str>, aliases: &Section) -> Route {
-    if let Some(arg) = argument {
-        if let Some(c) = find_command(arg) {
-            return Route::Command(c);
-        }
-        if let Some(target) = aliases.get(arg) {
-            if let Some(command) = target.strip_prefix('!') {
-                return Route::Alias(command.to_string());
+/// Parses the arguments, expanding at most one config-file alias.
+fn parse(mut args: Vec<String>, aliases: &Section) -> std::result::Result<Parsed, clap::Error> {
+    let mut expanded = false;
+    loop {
+        let matches = cli().try_get_matches_from(std::iter::once("ppl".to_string()).chain(args))?;
+        let name = matches.subcommand_name().unwrap_or_default().to_string();
+        let mut words = match Cli::from_arg_matches(&matches)?.command {
+            Cmd::Alias(words) => words,
+            command => return Ok(Parsed::Command(name, command)),
+        };
+        let rest = words.split_off(1);
+        match aliases.get(&name) {
+            Some(target) if !expanded => {
+                if let Some(command) = target.strip_prefix('!') {
+                    return Ok(Parsed::Shell(command.to_string(), rest));
+                }
+                args = target
+                    .split_whitespace()
+                    .map(String::from)
+                    .chain(rest)
+                    .collect();
+                expanded = true;
             }
-            if let Some(c) = find_command(target) {
-                return Route::Command(c);
+            _ => {
+                return Err(cli().error(
+                    ErrorKind::InvalidSubcommand,
+                    format!("unrecognized subcommand '{name}'"),
+                ))
             }
         }
     }
-    Route::Command(find_command("help").unwrap())
 }
 
 fn line(s: &str) {
@@ -190,46 +219,32 @@ impl App {
     }
 
     /// Runs ppl with the given arguments and returns the exit status.
-    pub fn run(&self, mut args: Vec<String>) -> i32 {
-        let first = if args.is_empty() {
-            None
-        } else {
-            Some(args.remove(0))
-        };
-        let aliases = self.config.aliases();
-
-        let (name, banner, augment) = match route(first.as_deref(), &aliases) {
-            Route::Alias(command) => return self.report(self.external(&command, args), ""),
-            Route::Command(Command {
-                kind: Kind::External(command),
-                ..
-            }) => return self.report(self.external(command, args), ""),
-            Route::Command(Command {
-                name,
-                kind: Kind::Builtin { banner, args },
-                ..
-            }) => (*name, *banner, *args),
-        };
-
-        let help = opts::help(banner, augment);
-        let result = opts::parse(banner, augment, args).and_then(|outcome| match outcome {
-            Outcome::Help(text) => {
-                line(&text);
-                Ok(true)
+    pub fn run(&self, args: Vec<String>) -> i32 {
+        let (name, command) = match parse(args, &self.config.aliases()) {
+            Ok(Parsed::Command(name, command)) => (name, command),
+            Ok(Parsed::Shell(command, args)) => {
+                return self.report("", self.external(&command, &args))
             }
-            Outcome::Parsed(args, matches) => self.execute(name, args, &matches),
-        });
-        self.report(result, &help)
+            Err(e) => {
+                let _ = e.print();
+                return e.exit_code();
+            }
+        };
+        self.report(&name, self.execute(command))
     }
 
-    fn report(&self, result: Result<bool>, help: &str) -> i32 {
+    fn report(&self, name: &str, result: Result<bool>) -> i32 {
         match result {
             Ok(true) => 0,
             Ok(false) => 1,
             Err(Error::Usage(message)) => {
-                error_line(&message);
-                error_line(help);
-                1
+                let mut cli = cli();
+                let command = cli
+                    .find_subcommand_mut(name)
+                    .expect("usage errors come from commands");
+                let e = command.error(ErrorKind::ValueValidation, message);
+                let _ = e.print();
+                e.exit_code()
             }
             Err(e) => {
                 error_line(&e.to_string());
@@ -238,34 +253,37 @@ impl App {
         }
     }
 
-    fn execute(&self, name: &str, args: Vec<String>, m: &ArgMatches) -> Result<bool> {
-        match name {
-            "add" => self.add(&args),
-            "age" => self.age(&args),
-            "bday" => self.bday(&args),
-            "completion" => self.completion(&args),
-            "email" => self.email(&args, &opts::get(m)),
-            "help" => self.help(),
-            "init" => self.init(&args),
-            "ls" => self.ls(&opts::get(m)),
-            "mutt" => self.mutt(&args, &opts::get(m)),
-            "mv" => self.mv(&args),
-            "name" => self.name(&args, &opts::get(m)),
-            "nick" => self.nick(&args, &opts::get(m)),
-            "org" => self.org(&args, &opts::get(m)),
-            "phone" => self.phone(&args, &opts::get(m)),
-            "post" => self.post(&args, &opts::get(m)),
-            "rm" => self.rm(&args),
-            "scrape" => self.scrape(&opts::get(m)),
-            "shell" => self.shell(),
-            "show" => self.show(&args),
-            "url" => self.url(&args, &opts::get(m)),
-            "version" => self.version(),
-            _ => unreachable!("unknown command {name}"),
+    fn execute(&self, command: Cmd) -> Result<bool> {
+        match command {
+            Cmd::Add(o) => self.add(&o),
+            Cmd::Age(o) => self.age(&o),
+            Cmd::Bday(o) => self.bday(&o),
+            Cmd::Completion(o) => self.completion(&o),
+            Cmd::Email(o) => self.email(&o),
+            Cmd::Grep(p) => self.external("git grep", &p.args),
+            Cmd::Init(o) => self.init(&o),
+            Cmd::Ls(o) => self.ls(&o),
+            Cmd::Mutt(o) => self.mutt(&o),
+            Cmd::Mv(o) => self.mv(&o),
+            Cmd::Name(o) => self.name(&o),
+            Cmd::Nick(o) => self.nick(&o),
+            Cmd::Org(o) => self.org(&o),
+            Cmd::Phone(o) => self.phone(&o),
+            Cmd::Post(o) => self.post(&o),
+            Cmd::Pull(p) => self.external("git pull", &p.args),
+            Cmd::Push(p) => self.external("git push", &p.args),
+            Cmd::Remote(p) => self.external("git remote", &p.args),
+            Cmd::Rm(o) => self.rm(&o),
+            Cmd::Scrape(o) => self.scrape(&o),
+            Cmd::Shell => self.shell(),
+            Cmd::Show(o) => self.show(&o),
+            Cmd::Url(o) => self.url(&o),
+            Cmd::Version => self.version(),
+            Cmd::Alias(_) => unreachable!("aliases are expanded while parsing"),
         }
     }
 
-    fn external(&self, command: &str, args: Vec<String>) -> Result<bool> {
+    fn external(&self, command: &str, args: &[String]) -> Result<bool> {
         let mut command = command.to_string();
         if !args.is_empty() {
             command.push(' ');
@@ -284,20 +302,78 @@ impl App {
 mod tests {
     use super::*;
 
-    #[test]
-    fn routes_aliases() {
+    fn parse_args(args: &[&str]) -> std::result::Result<Parsed, clap::Error> {
         let mut aliases = Section::new();
         aliases.insert("l".to_string(), "ls".to_string());
+        aliases.insert("e".to_string(), "email --format %a".to_string());
         aliases.insert("log".to_string(), "!git log".to_string());
-        aliases.insert("bad".to_string(), "nope".to_string());
-        let name = |a: Option<&str>| match route(a, &aliases) {
-            Route::Command(c) => c.name.to_string(),
-            Route::Alias(cmd) => format!("!{cmd}"),
+        aliases.insert("loop".to_string(), "loop".to_string());
+        parse(args.iter().map(|s| s.to_string()).collect(), &aliases)
+    }
+
+    fn name(args: &[&str]) -> String {
+        match parse_args(args) {
+            Ok(Parsed::Command(name, _)) => name,
+            Ok(Parsed::Shell(command, args)) => format!("!{command} {}", args.join(" ")),
+            Err(e) => format!("{:?}", e.kind()),
+        }
+    }
+
+    #[test]
+    fn verifies_the_command_tree() {
+        cli().debug_assert();
+    }
+
+    #[test]
+    fn routes_aliases() {
+        assert_eq!(name(&["ls"]), "ls");
+        assert_eq!(name(&["l"]), "ls");
+        assert_eq!(name(&["log", "-1"]), "!git log -1");
+        assert_eq!(name(&["loop"]), "InvalidSubcommand");
+        assert_eq!(name(&["nope"]), "InvalidSubcommand");
+        assert_eq!(name(&[]), "DisplayHelpOnMissingArgumentOrSubcommand");
+        let Ok(Parsed::Command(_, Cmd::Email(o))) = parse_args(&["e", "bob"]) else {
+            panic!()
         };
-        assert_eq!(name(Some("ls")), "ls");
-        assert_eq!(name(Some("l")), "ls");
-        assert_eq!(name(Some("log")), "!git log");
-        assert_eq!(name(Some("bad")), "help");
-        assert_eq!(name(None), "help");
+        assert_eq!(o.format.as_deref(), Some("%a"));
+        assert_eq!(o.contact.as_deref(), Some("bob"));
+    }
+
+    #[test]
+    fn permutes_and_abbreviates_options() {
+        let Ok(Parsed::Command(_, Cmd::Email(o))) =
+            parse_args(&["email", "bob", "-dP", "x@y", "--form", "%a"])
+        else {
+            panic!()
+        };
+        assert_eq!(o.contact.as_deref(), Some("bob"));
+        assert_eq!(o.email_address.as_deref(), Some("x@y"));
+        assert!(o.delete);
+        assert_eq!(preferred(o.preferred, o.not_preferred), Some(false));
+        assert_eq!(o.format.as_deref(), Some("%a"));
+    }
+
+    #[test]
+    fn last_preference_wins() {
+        let Ok(Parsed::Command(_, Cmd::Email(o))) = parse_args(&["email", "-P", "--preferred"])
+        else {
+            panic!()
+        };
+        assert_eq!(preferred(o.preferred, o.not_preferred), Some(true));
+    }
+
+    #[test]
+    fn passes_git_arguments_through() {
+        let Ok(Parsed::Command(_, Cmd::Remote(p))) = parse_args(&["remote", "-v", "--help"]) else {
+            panic!()
+        };
+        assert_eq!(p.args, ["-v", "--help"]);
+    }
+
+    #[test]
+    fn rejects_bad_options() {
+        assert_eq!(name(&["ls", "--bogus"]), "UnknownArgument");
+        assert_eq!(name(&["email", "--delete=x"]), "TooManyValues");
+        assert_eq!(name(&["email", "--help"]), "DisplayHelp");
     }
 }

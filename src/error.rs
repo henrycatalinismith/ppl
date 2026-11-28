@@ -6,7 +6,6 @@ pub enum Error {
     Usage(String),
     ContactNotFound(String),
     PostalAddressNotFound(String),
-    CompletionNotFound(String),
     /// Any other failure, reported as `ppl: <message>`.
     Other(String),
 }
@@ -17,9 +16,6 @@ impl fmt::Display for Error {
             Error::Usage(m) => write!(f, "{m}"),
             Error::ContactNotFound(id) => write!(f, "ppl: Contact '{id}' not found"),
             Error::PostalAddressNotFound(id) => write!(f, "ppl: Postal address '{id}' not found"),
-            Error::CompletionNotFound(s) => {
-                write!(f, "ppl: No completion function available for '{s}'")
-            }
             Error::Other(m) => write!(f, "ppl: {m}"),
         }
     }

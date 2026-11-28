@@ -1,19 +1,18 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "add",
-    "Add a new contact",
-    "usage: ppl add <contact> <name>",
-    opts::none,
-);
+#[derive(Args)]
+pub(super) struct AddOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: String,
+    #[arg(value_name = "name")]
+    pub(super) name: String,
+}
 
 impl App {
-    pub(super) fn add(&self, args: &[String]) -> Result<bool> {
-        let id = args.first().ok_or_else(|| usage("No contact specified"))?;
-        let name = args.get(1).ok_or_else(|| usage("No name specified"))?;
+    pub(super) fn add(&self, options: &AddOptions) -> Result<bool> {
         let contact = Contact {
-            id: id.clone(),
-            name: Name::parse(name),
+            id: options.contact.clone(),
+            name: Name::parse(&options.name),
             ..Contact::default()
         };
         self.storage()?.save_contact(&contact)?;

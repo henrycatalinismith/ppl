@@ -4,7 +4,6 @@ mod dates;
 mod entity;
 mod error;
 mod format;
-mod opts;
 mod storage;
 mod vcard;
 

@@ -1,16 +1,17 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "bday",
-    "List, show or change birthdays",
-    "usage: ppl birthday <contact> [<date>]",
-    opts::none,
-);
+#[derive(Args)]
+pub(super) struct BdayOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: Option<String>,
+    #[arg(value_name = "date")]
+    pub(super) date: Option<String>,
+}
 
 impl App {
-    pub(super) fn bday(&self, args: &[String]) -> Result<bool> {
+    pub(super) fn bday(&self, options: &BdayOptions) -> Result<bool> {
         let colors = self.colors("bday");
-        match (args.first(), args.get(1)) {
+        match (&options.contact, &options.date) {
             (None, _) => {
                 let book = self.storage()?.load_address_book()?;
                 line(&format::address_book_birthdays(&book, &colors));

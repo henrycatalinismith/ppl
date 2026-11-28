@@ -1,24 +1,17 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "mutt",
-    "Integration with mutt's query_command",
-    "usage: ppl mutt <query>",
-    MuttOptions::augment_args,
-);
-
 #[derive(Args)]
 pub(super) struct MuttOptions {
+    #[arg(value_name = "query")]
+    pub(super) query: String,
     /// Turn off case sensitivity
     #[arg(short, long)]
     ignore_case: bool,
 }
 
 impl App {
-    pub(super) fn mutt(&self, args: &[String], options: &MuttOptions) -> Result<bool> {
-        let query = args
-            .first()
-            .ok_or_else(|| usage("You must provide a query"))?;
+    pub(super) fn mutt(&self, options: &MuttOptions) -> Result<bool> {
+        let query = &options.query;
         let ignore_case = options.ignore_case;
         let matches_query = |s: &str| {
             if ignore_case {

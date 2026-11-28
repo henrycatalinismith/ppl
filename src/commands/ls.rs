@@ -1,19 +1,12 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "ls",
-    "List all contacts",
-    "usage: ppl ls",
-    LsOptions::augment_args,
-);
-
 #[derive(Args)]
 pub(super) struct LsOptions {
     /// specify a custom output format
-    #[arg(long, value_name = "<format>")]
+    #[arg(long, value_name = "format")]
     format: Option<String>,
     /// specify a custom output format
-    #[arg(long, value_name = "<format>")]
+    #[arg(long, value_name = "format")]
     pretty: Option<String>,
 }
 

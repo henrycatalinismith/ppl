@@ -1,19 +1,16 @@
 use super::*;
 
-pub const COMMAND: Command = builtin(
-    "phone",
-    "List, show or change phone numbers",
-    "usage: ppl phone <contact> [<number>]",
-    PhoneOptions::augment_args,
-);
-
 #[derive(Args)]
 pub(super) struct PhoneOptions {
+    #[arg(value_name = "contact")]
+    pub(super) contact: Option<String>,
+    #[arg(value_name = "number")]
+    pub(super) number: Option<String>,
     /// delete phone number
     #[arg(short, long)]
     delete: bool,
     /// set the phone number's type
-    #[arg(short, long, value_name = "<type>")]
+    #[arg(short, long, value_name = "type")]
     r#type: Option<String>,
     /// mark phone number as preferred
     #[arg(short = 'p', long, overrides_with = "not_preferred")]
@@ -24,10 +21,10 @@ pub(super) struct PhoneOptions {
 }
 
 impl App {
-    pub(super) fn phone(&self, args: &[String], options: &PhoneOptions) -> Result<bool> {
+    pub(super) fn phone(&self, options: &PhoneOptions) -> Result<bool> {
         let storage = self.storage()?;
         let colors = self.colors("phone");
-        match (args.first(), args.get(1)) {
+        match (&options.contact, &options.number) {
             (None, _) => {
                 let book = storage.load_address_book()?;
                 line(&format::address_book_phone_numbers(&book, &colors));
