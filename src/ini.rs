@@ -1,4 +1,4 @@
-//! A port of the parts of the inifile gem used to read `~/.pplconfig`.
+//! Reads `~/.pplconfig` with rust-ini, typecasting values like the inifile gem.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -65,25 +65,15 @@ pub struct Ini {
     pub sections: HashMap<String, Section>,
 }
 
-const COMMENT: &str = r"\s*(?:[;#].*)?$";
-
-static SECTION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"^\s*\[([^\]]+)\]{COMMENT}")).unwrap());
-static IGNORE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("^{COMMENT}")).unwrap());
-static FULL_QUOTE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r#"^\s*(".*"){COMMENT}"#)).unwrap());
-static OPEN_QUOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^\s*(".*)$"#).unwrap());
-static CLOSE_QUOTE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r#"^(.*"){COMMENT}"#)).unwrap());
-static TRAILING_SLASH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"^(.*)\\{COMMENT}")).unwrap());
-static NORMAL_VALUE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"^(.*?){COMMENT}")).unwrap());
-
-/// Whether the character at `idx` is preceded by a backslash, emulating the
-/// `(?<!\\)` lookbehinds in inifile's regular expressions.
-fn escaped(s: &str, idx: usize) -> bool {
-    s[..idx].ends_with('\\')
+/// Unwraps a double-quoted value, or drops a trailing `;`/`#` comment.
+fn strip_value(raw: &str) -> String {
+    let v = raw.trim();
+    if let Some(rest) = v.strip_prefix('"') {
+        if let Some(end) = rest.rfind('"') {
+            return rest[..end].to_string();
+        }
+    }
+    v.split([';', '#']).next().unwrap_or("").trim().to_string()
 }
 
 fn typecast(value: &str) -> Value {
@@ -124,107 +114,23 @@ fn typecast(value: &str) -> Value {
 
 impl Ini {
     pub fn parse(content: &str) -> Result<Ini, String> {
-        let mut ini = Ini::default();
-        let mut section = "global".to_string();
-        let mut property: Option<String> = None;
-        let mut value: Option<String> = None;
-        let mut continuation = false;
-
-        let error = |line: &str| format!("Could not parse line: {line:?}");
-
-        let finish = |ini: &mut Ini,
-                      section: &str,
-                      property: &mut Option<String>,
-                      value: &mut Option<String>| {
-            let p = property.take().unwrap_or_default();
-            let v = value.take().unwrap_or_default();
-            let p = p.trim().to_string();
-            let mut v = v.trim().to_string();
-            if v.len() >= 2 && v.starts_with('"') && v.ends_with('"') && !escaped(&v, v.len() - 1) {
-                v = v[1..v.len() - 1].to_string();
-            }
-            ini.sections
-                .entry(section.to_string())
-                .or_default()
-                .insert(p, typecast(&v));
+        let opt = ini::ParseOption {
+            enabled_escape: false,
+            enabled_quote: false,
+            ..Default::default()
         };
-
-        for raw in content.split_inclusive('\n') {
-            let line = raw.strip_suffix('\n').unwrap_or(raw);
-            let line = line.strip_suffix('\r').unwrap_or(line);
-
-            let string: &str;
-            if continuation {
-                string = line;
-            } else if IGNORE.is_match(line) {
-                continue;
-            } else if let Some(c) = SECTION.captures(line) {
-                section = c[1].to_string();
-                ini.sections.entry(section.clone()).or_default();
-                continue;
-            } else {
-                let eq = line
-                    .char_indices()
-                    .find(|(i, c)| *c == '=' && !escaped(line, *i))
-                    .map(|(i, _)| i);
-                let Some(eq) = eq else {
-                    return Err(error(line));
-                };
-                let p = line[..eq].trim();
-                if p.is_empty() {
-                    return Err(error(line));
-                }
-                property = Some(p.to_string());
-                string = &line[eq + 1..];
-            }
-
-            continuation = false;
-            let leading_quote = value.as_deref().is_some_and(|v| v.starts_with('"'));
-            if leading_quote {
-                match CLOSE_QUOTE.captures(string) {
-                    Some(c) if !escaped(string, c.get(1).unwrap().end() - 1) => {
-                        value.as_mut().unwrap().push_str(&c[1]);
-                    }
-                    _ => {
-                        value.as_mut().unwrap().push_str(string);
-                        continuation = true;
-                    }
-                }
-            } else if let Some(c) = FULL_QUOTE
-                .captures(string)
-                .filter(|c| !escaped(string, c.get(1).unwrap().end() - 1))
-            {
-                value = Some(c[1].to_string());
-            } else if let Some(c) = OPEN_QUOTE.captures(string) {
-                value = Some(c[1].to_string());
-                continuation = true;
-            } else if let Some(c) = TRAILING_SLASH
-                .captures(string)
-                .filter(|c| !escaped(string, c.get(1).unwrap().end()))
-            {
-                value.get_or_insert_with(String::new).push_str(&c[1]);
-                continuation = true;
-            } else if let Some(c) = NORMAL_VALUE.captures(string) {
-                value.get_or_insert_with(String::new).push_str(&c[1]);
-            } else {
-                return Err(error(line));
-            }
-
-            if continuation {
-                if value.as_deref().is_some_and(|v| v.starts_with('"')) {
-                    value.as_mut().unwrap().push('\n');
-                }
-            } else {
-                finish(&mut ini, &section, &mut property, &mut value);
+        let parsed = ini::Ini::load_from_str_opt(content, opt).map_err(|e| e.to_string())?;
+        let mut out = Ini::default();
+        for (name, props) in parsed.iter() {
+            let section = out
+                .sections
+                .entry(name.unwrap_or("global").to_string())
+                .or_default();
+            for (k, v) in props.iter() {
+                section.insert(k.to_string(), typecast(&strip_value(v)));
             }
         }
-
-        if value.as_deref().is_some_and(|v| v.starts_with('"')) {
-            return Err("Unmatched open quote".into());
-        } else if property.is_some() && value.is_some() {
-            finish(&mut ini, &section, &mut property, &mut value);
-        }
-        Ok(ini)
+        Ok(out)
     }
 
     pub fn get(&self, section: &str, key: &str) -> Option<&Value> {
