@@ -59,4 +59,4 @@ shown with a `*` next to them in the output of `ppl phone <contact>`.
 
 ### See Also
 
-* [color output](/documentation/configuration/color_phone)
+* [color output]({{ "/documentation/configuration/color_phone" | relative_url }})

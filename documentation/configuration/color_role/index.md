@@ -6,7 +6,7 @@ config_section: color "role"
 ---
 
 This section dictates the color of the output of the
-[role](/documentation/commands/role) command.
+[role]({{ "/documentation/commands/role" | relative_url }}) command.
 
 ### Example
 
@@ -16,4 +16,4 @@ This section dictates the color of the output of the
 
 ### See Also
 
-* [List of supported colors](/documentation/configuration/color#list_of_supported_colors)
+* [List of supported colors]({{ "/documentation/configuration/color#list_of_supported_colors" | relative_url }})

@@ -5,7 +5,7 @@ section: documentation
 integration: zsh
 ---
 
-Similarly to the [Bash completion](/documentation/integration/bash/)
+Similarly to the [Bash completion]({{ "/documentation/integration/bash/" | relative_url }})
 functionality also available, ppl comes ready with a ZSH completion function as
 well. Here's how to get it set up:
 

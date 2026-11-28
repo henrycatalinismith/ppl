@@ -18,7 +18,7 @@ hopefully the resulting usage of the
 should reduce such code churn in future.
 
 In other news, the [UTF-8 bug](https://github.com/henrycatalinismith/ppl/issues/17) mentioned
-in [last month's update](/news/two-months-in/) should be gone soon. I've spoken
+in [last month's update]({{ "/news/two-months-in/" | relative_url }}) should be gone soon. I've spoken
 to the maintainer of vpim about it, and [his
 response](http://rubyforge.org/pipermail/vpim-talk/2013/000185.html) was
 positive. Apparently vpim just doesn't quite support Ruby 1.9.1's String class

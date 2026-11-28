@@ -6,7 +6,7 @@ config_section: color "age"
 ---
 
 This section dictates the color of the output of the
-[age](/documentation/commands/age) command.
+[age]({{ "/documentation/commands/age" | relative_url }}) command.
 
 ### Example
 
@@ -16,5 +16,5 @@ This section dictates the color of the output of the
 
 ### See Also
 
-* [List of supported colors](/documentation/configuration/color#list_of_supported_colors)
+* [List of supported colors]({{ "/documentation/configuration/color#list_of_supported_colors" | relative_url }})
 

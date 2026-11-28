@@ -16,7 +16,7 @@ that there's one available for ppl.
 
     $ ppl completion bash | sudo tee /etc/bash_completion.d/ppl
 
-The [completion](/documentation/commands/completion) command simply outputs the
+The [completion]({{ "/documentation/commands/completion" | relative_url }}) command simply outputs the
 completion function code in its entirety. The above line pipes that code into
 its rightful place in your system's Bash completion function config directory.
 

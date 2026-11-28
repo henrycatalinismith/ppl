@@ -42,4 +42,4 @@ full name of the contact.
 
 ### See Also
 
-* [color output](/documentation/configuration/color_name)
+* [color output]({{ "/documentation/configuration/color_name" | relative_url }})

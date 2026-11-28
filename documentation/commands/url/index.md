@@ -40,5 +40,5 @@ deleted from the specified `<contact>`.
 
 ### See Also
 
-* [color output](/documentation/configuration/color_url)
+* [color output]({{ "/documentation/configuration/color_url" | relative_url }})
 

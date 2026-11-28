@@ -6,7 +6,7 @@ config_section: color "email"
 ---
 
 This section dictates the color of the output of the
-[email](/documentation/commands/email) command.
+[email]({{ "/documentation/commands/email" | relative_url }}) command.
 
 ### Example
 
@@ -17,5 +17,5 @@ This section dictates the color of the output of the
 
 ### See Also
 
-* [List of supported colors](/documentation/configuration/color#list_of_supported_colors)
+* [List of supported colors]({{ "/documentation/configuration/color#list_of_supported_colors" | relative_url }})
 

@@ -7,7 +7,7 @@ categories: [news]
 ---
 
 ppl has been rewritten in Rust and released as
-[version 5.0.0](/development/changelog/5.0.0.html). From the outside, very
+[version 5.0.0]({{ "/development/changelog/5.0.0.html" | relative_url }}). From the outside, very
 little has changed. The commands, their output and the vCard address book
 format all work the same way as before, so existing address books and scripts
 should keep working without any changes.
@@ -22,7 +22,7 @@ it with `gem uninstall ppl` before installing the new version.
 
 ## Why bother?
 
-ppl has spent most of its life in [sleep mode](/news/sleep-mode.html) but I've
+ppl has spent most of its life in [sleep mode]({{ "/news/sleep-mode.html" | relative_url }}) but I've
 been daydreaming about a Rust rewrite for years. The performance has always
 bothered me but not enough to warrant the amount of work the rewrite would
 entail. All of a sudden months of work have become a morning's work and so here

@@ -63,5 +63,5 @@ be `home` or `work`.
 
 ### See Also
 
-* [color output](/documentation/configuration/color_post)
+* [color output]({{ "/documentation/configuration/color_post" | relative_url }})
 

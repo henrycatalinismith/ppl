@@ -11,6 +11,6 @@ released to the public. This version includes the ability to store contacts'
 names, organizations, email addresses, phone numbers, and birthdays.
 
 It's by no means feature complete at this stage, and the
-[roadmap](/development/roadmap) has details of the known deficiencies in this
+[roadmap]({{ "/development/roadmap" | relative_url }}) has details of the known deficiencies in this
 release.
 

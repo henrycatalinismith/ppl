@@ -35,4 +35,4 @@ ages. If a `<contact>` is specified, only the age of that contact will be shown.
 ### See Also
 
 * [ppl bday](../bday)
-* [color output](/documentation/configuration/color_age)
+* [color output]({{ "/documentation/configuration/color_age" | relative_url }})

@@ -10,7 +10,7 @@ It's been almost two months now since the big day of [ppl's public
 release](news/thank-you-for-your-all-your-feedback/). In that time, development
 has continued at a more steady, sustainable pace than during the period leading
 up to the release itself. New functionality has been added, and a few bugs have
-been fixed, as [the changelog](/development/changelog) will attest.
+been fixed, as [the changelog]({{ "/development/changelog" | relative_url }}) will attest.
 
 One particularly nasty bug has been reported whose solution eludes me for the
 moment. It seems ppl does not cope well with [non-ASCII

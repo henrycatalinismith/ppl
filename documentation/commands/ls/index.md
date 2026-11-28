@@ -64,5 +64,5 @@ allow the format to be used by running `ppl ls --pretty age_info`.
 
 ### See Also
 
-* [color output](/documentation/configuration/color_ls)
+* [color output]({{ "/documentation/configuration/color_ls" | relative_url }})
 
