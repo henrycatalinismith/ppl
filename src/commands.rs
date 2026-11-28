@@ -736,7 +736,7 @@ impl App {
             count(&matches)
         );
         let output = format!("{summary}\n{}", format::address_book_mutt_query(&matches));
-        line(crate::rb::strip(&output));
+        line(output.trim());
         Ok(true)
     }
 

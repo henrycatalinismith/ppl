@@ -9,7 +9,6 @@ use regex::Regex;
 use sha1::{Digest, Sha1};
 
 use crate::entity::{Contact, EmailAddress, Name, PhoneNumber, PostalAddress};
-use crate::rb;
 
 #[derive(Debug, PartialEq)]
 pub enum VcardError {
@@ -75,7 +74,7 @@ impl Field {
             .ok_or_else(|| VcardError::Invalid(line.to_string()))?;
         let name = caps["name"].to_uppercase();
         let paramslist = &caps["params"];
-        let value = rb::strip(&caps["value"]).to_string();
+        let value = caps["value"].trim().to_string();
 
         let mut params: Vec<(String, Vec<String>)> = Vec::new();
         if paramslist.len() > 1 {
@@ -409,7 +408,7 @@ impl Card {
         let parts = decode_text_list(&n.value()?, ';');
         let part = |i: usize| parts.get(i).cloned().unwrap_or_default();
         let full = match self.pick("FN")? {
-            Some(f) => rb::strip(&f.value()?).to_string(),
+            Some(f) => f.value()?.trim().to_string(),
             None => String::new(),
         };
         Ok(Name {
@@ -426,7 +425,7 @@ impl Card {
         self.named("EMAIL")
             .filter_map(|f| {
                 let value = decode_text(&f.value().ok()?);
-                let address = rb::strip(&value);
+                let address = value.trim();
                 if address.is_empty() {
                     return None;
                 }
@@ -442,7 +441,7 @@ impl Card {
         self.named("TEL")
             .filter_map(|f| {
                 let value = decode_text(&f.value().ok()?);
-                let number = rb::strip(&value);
+                let number = value.trim();
                 if number.is_empty() {
                     return None;
                 }
@@ -529,8 +528,9 @@ impl Card {
             }
         }
         match all.first() {
-            Some(first) => rb::split_drop_trailing(first, ";")
-                .into_iter()
+            Some(first) => first
+                .split(';')
+                .filter(|s| !s.is_empty())
                 .map(String::from)
                 .collect(),
             None => Vec::new(),
@@ -637,7 +637,7 @@ fn formatted(prefix: &str, given: &str, middle: &str, family: &str, suffix: &str
     let mut f = [prefix, given, middle, family]
         .iter()
         .filter(|p| !p.is_empty())
-        .map(|p| rb::strip(p))
+        .map(|p| p.trim())
         .collect::<Vec<_>>()
         .join(" ");
     if !suffix.is_empty() {
@@ -681,7 +681,7 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
     let n = &c.name;
     let parts: Vec<&str> = [&n.family, &n.given, &n.middle, &n.prefix, &n.suffix]
         .iter()
-        .map(|p| rb::strip(p))
+        .map(|p| p.trim())
         .collect();
     lines.push(format!(
         "N:{}",
@@ -691,17 +691,17 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
             .collect::<Vec<_>>()
             .join(";")
     ));
-    let mut full_name = rb::strip(&n.full).to_string();
+    let mut full_name = n.full.trim().to_string();
     if full_name.is_empty() {
         full_name = formatted(&n.prefix, &n.given, &n.middle, &n.family, &n.suffix);
     }
-    let late_full_name = rb::strip(&full_name).is_empty();
+    let late_full_name = full_name.trim().is_empty();
     if !late_full_name {
         lines.push(format!("FN:{full_name}"));
     }
 
     for e in &c.email_addresses {
-        let address = rb::strip(&e.address);
+        let address = e.address.trim();
         if address.is_empty() {
             return Err("EMAIL must have a value".into());
         }
@@ -714,7 +714,7 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
     }
 
     for p in &c.phone_numbers {
-        let number = rb::strip(&p.number);
+        let number = p.number.trim();
         if number.is_empty() {
             return Err("TEL must have a value".into());
         }

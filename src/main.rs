@@ -6,7 +6,6 @@ mod error;
 mod format;
 mod ini;
 mod opts;
-mod rb;
 mod storage;
 mod vcard;
 

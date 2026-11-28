@@ -5,7 +5,6 @@ use chrono::NaiveDate;
 use regex::Regex;
 
 use crate::entity::{AddressBook, Contact, EmailAddress, PostalAddress};
-use crate::rb;
 
 pub type Colors = HashMap<String, String>;
 
@@ -59,14 +58,14 @@ impl Table {
                 let cell = if self.tabs {
                     format!("{}\t", row[i])
                 } else {
-                    format!("{}  ", rb::ljust(&row[i], self.widths[i]))
+                    format!("{:<w$}  ", row[i], w = self.widths[i])
                 };
                 line.push_str(&colorize(&cell, self.colors.get(*column)));
             }
-            out.push_str(rb::rstrip(&line));
+            out.push_str(line.trim_end());
             out.push('\n');
         }
-        rb::rstrip(&out).to_string()
+        out.trim_end().to_string()
     }
 }
 
@@ -286,11 +285,7 @@ pub fn contact_full(c: &Contact) -> String {
 
     if let Some(b) = c.birthday {
         lines.push(String::new());
-        lines.push(format!(
-            "  {} {}",
-            rb::ljust("Birthday", 12),
-            date_string(b)
-        ));
+        lines.push(format!("  {:<12} {}", "Birthday", date_string(b)));
     }
 
     let push_list = |lines: &mut Vec<String>, label: &str, list: &[String]| {
@@ -349,8 +344,8 @@ fn custom(format: &str, lookup: impl Fn(char) -> Option<String>) -> String {
             .unwrap_or(0);
         let width = padding.unsigned_abs() as usize;
         out.push_str(&match padding {
-            p if p > 0 => rb::rjust(&value, width),
-            p if p < 0 => rb::ljust(&value, width),
+            p if p > 0 => format!("{:>width$}", value),
+            p if p < 0 => format!("{:<width$}", value),
             _ => value,
         });
     }
