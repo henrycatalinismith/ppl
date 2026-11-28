@@ -25,11 +25,11 @@ jobs:
       - name: cargo clippy
         run: cargo clippy -- -D warnings
 
-      - name: cargo test
-        run: cargo test
-
       - name: cargo build
         run: cargo build
+
+      - name: cargo test
+        run: cargo test
 
       - name: cucumber
         run: bundle exec rake features
