@@ -43,8 +43,6 @@ impl EmailAddress {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PhoneNumber {
     pub number: String,
-    /// `None` for numbers added without a type. Numbers loaded from a vCard
-    /// always have `Some`, possibly empty, which affects how they're encoded.
     pub kind: Option<String>,
     pub preferred: bool,
 }
