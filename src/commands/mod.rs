@@ -15,9 +15,11 @@ mod org;
 mod phone;
 mod post;
 mod rm;
+mod role;
 mod scrape;
 mod shell;
 mod show;
+mod title;
 mod url;
 mod version;
 
@@ -99,12 +101,16 @@ enum Cmd {
     Remote(Passthrough),
     /// Delete a contact
     Rm(rm::RmOptions),
+    /// List, show or change roles
+    Role(role::RoleOptions),
     /// Scrape contact details from stdin
     Scrape(scrape::ScrapeOptions),
     /// Interactive mode
     Shell,
     /// Display the full details of a contact
     Show(show::ShowOptions),
+    /// List, show or change job titles
+    Title(title::TitleOptions),
     /// List, show or change URLs
     Url(url::UrlOptions),
     /// Display ppl version information
@@ -278,9 +284,11 @@ impl App {
             Cmd::Push(p) => self.external("git push", &p.args),
             Cmd::Remote(p) => self.external("git remote", &p.args),
             Cmd::Rm(o) => self.rm(&o),
+            Cmd::Role(o) => self.role(&o),
             Cmd::Scrape(o) => self.scrape(&o),
             Cmd::Shell => self.shell(),
             Cmd::Show(o) => self.show(&o),
+            Cmd::Title(o) => self.title(&o),
             Cmd::Url(o) => self.url(&o),
             Cmd::Version => self.version(),
             Cmd::Alias(_) => unreachable!("aliases are expanded while parsing"),

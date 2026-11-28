@@ -69,6 +69,8 @@ pub struct Contact {
     pub birthday: Option<NaiveDate>,
     pub phone_numbers: Vec<PhoneNumber>,
     pub organizations: Vec<String>,
+    pub titles: Vec<String>,
+    pub roles: Vec<String>,
     pub postal_addresses: Vec<PostalAddress>,
     pub urls: Vec<String>,
     /// vCard properties ppl doesn't manage, such as PHOTO, NOTE and UID,

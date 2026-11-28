@@ -23,6 +23,8 @@ struct PplWorld {
     email_addresses: Vec<String>,
     nicknames: Vec<String>,
     organizations: Vec<String>,
+    titles: Vec<String>,
+    roles: Vec<String>,
     phone_numbers: Vec<String>,
     postal_addresses: Vec<String>,
     urls: Vec<String>,
@@ -43,6 +45,8 @@ impl PplWorld {
             email_addresses: Vec::new(),
             nicknames: Vec::new(),
             organizations: Vec::new(),
+            titles: Vec::new(),
+            roles: Vec::new(),
             phone_numbers: Vec::new(),
             postal_addresses: Vec::new(),
             urls: Vec::new(),
@@ -231,6 +235,22 @@ fn org_count(w: &mut PplWorld, name: String, n: usize) {
     assert_eq!(w.organizations.len(), n);
 }
 
+#[given(regex = r"^(bob) should have (\d+) job titles?$")]
+#[when(regex = r"^(bob) should have (\d+) job titles?$")]
+#[then(regex = r"^(bob) should have (\d+) job titles?$")]
+fn title_count(w: &mut PplWorld, name: String, n: usize) {
+    w.titles = w.ppl_lines(&format!("title {name}"));
+    assert_eq!(w.titles.len(), n);
+}
+
+#[given(regex = r"^(bob) should have (\d+) roles?$")]
+#[when(regex = r"^(bob) should have (\d+) roles?$")]
+#[then(regex = r"^(bob) should have (\d+) roles?$")]
+fn role_count(w: &mut PplWorld, name: String, n: usize) {
+    w.roles = w.ppl_lines(&format!("role {name}"));
+    assert_eq!(w.roles.len(), n);
+}
+
 #[given(regex = r"^(bob) should have (\d+) phone numbers?$")]
 #[when(regex = r"^(bob) should have (\d+) phone numbers?$")]
 #[then(regex = r"^(bob) should have (\d+) phone numbers?$")]
@@ -304,6 +324,20 @@ fn nth_nickname(w: &mut PplWorld, n: usize, value: String) {
 #[then(regex = r#"^the (\d+).. organization should be "([^"]+)"$"#)]
 fn nth_org(w: &mut PplWorld, n: usize, value: String) {
     assert_eq!(nth(&w.organizations, n), value);
+}
+
+#[given(regex = r#"^the (\d+).. job title should be "([^"]+)"$"#)]
+#[when(regex = r#"^the (\d+).. job title should be "([^"]+)"$"#)]
+#[then(regex = r#"^the (\d+).. job title should be "([^"]+)"$"#)]
+fn nth_title(w: &mut PplWorld, n: usize, value: String) {
+    assert_eq!(nth(&w.titles, n), value);
+}
+
+#[given(regex = r#"^the (\d+).. role should be "([^"]+)"$"#)]
+#[when(regex = r#"^the (\d+).. role should be "([^"]+)"$"#)]
+#[then(regex = r#"^the (\d+).. role should be "([^"]+)"$"#)]
+fn nth_role(w: &mut PplWorld, n: usize, value: String) {
+    assert_eq!(nth(&w.roles, n), value);
 }
 
 #[given(regex = r#"^the (\d+).. phone number should be "([^"]+)"$"#)]

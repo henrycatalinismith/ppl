@@ -157,6 +157,14 @@ pub fn address_book_organizations(book: &AddressBook, colors: &Colors) -> String
     })
 }
 
+pub fn address_book_titles(book: &AddressBook, colors: &Colors) -> String {
+    list(book, "titles", colors, |c| c.titles.join(", "))
+}
+
+pub fn address_book_roles(book: &AddressBook, colors: &Colors) -> String {
+    list(book, "roles", colors, |c| c.roles.join(", "))
+}
+
 pub fn address_book_phone_numbers(book: &AddressBook, colors: &Colors) -> String {
     list(book, "phone_numbers", colors, |c| {
         c.phone_numbers
@@ -226,6 +234,14 @@ pub fn contact_nicknames(c: &Contact, colors: &Colors) -> String {
 
 pub fn contact_organizations(c: &Contact, colors: &Colors) -> String {
     colorize_key(c.organizations.join("\n"), colors, "organizations")
+}
+
+pub fn contact_titles(c: &Contact, colors: &Colors) -> String {
+    colorize_key(c.titles.join("\n"), colors, "titles")
+}
+
+pub fn contact_roles(c: &Contact, colors: &Colors) -> String {
+    colorize_key(c.roles.join("\n"), colors, "roles")
 }
 
 pub fn contact_urls(c: &Contact, colors: &Colors) -> String {
@@ -329,6 +345,8 @@ pub fn contact_full(c: &Contact) -> String {
         }
     };
 
+    push_list(&mut lines, "Job Titles", &c.titles);
+    push_list(&mut lines, "Roles", &c.roles);
     push_list(&mut lines, "Organizations", &c.organizations);
 
     let none = Colors::new();

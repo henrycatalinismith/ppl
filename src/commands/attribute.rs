@@ -21,6 +21,8 @@ impl App {
                 line(&match command {
                     "nick" => format::address_book_nicknames(&book, &colors),
                     "org" => format::address_book_organizations(&book, &colors),
+                    "role" => format::address_book_roles(&book, &colors),
+                    "title" => format::address_book_titles(&book, &colors),
                     _ => format::address_book_urls(&book, &colors),
                 });
             }
@@ -29,6 +31,8 @@ impl App {
                 line(&match command {
                     "nick" => format::contact_nicknames(&contact, &colors),
                     "org" => format::contact_organizations(&contact, &colors),
+                    "role" => format::contact_roles(&contact, &colors),
+                    "title" => format::contact_titles(&contact, &colors),
                     _ => format::contact_urls(&contact, &colors),
                 });
             }

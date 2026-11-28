@@ -227,6 +227,20 @@ impl Card {
         self.pick(VCardProperty::Org).map(texts).unwrap_or_default()
     }
 
+    fn titles(&self) -> Vec<String> {
+        self.named(&VCardProperty::Title)
+            .map(text)
+            .filter(|t| !t.is_empty())
+            .collect()
+    }
+
+    fn roles(&self) -> Vec<String> {
+        self.named(&VCardProperty::Role)
+            .map(text)
+            .filter(|r| !r.is_empty())
+            .collect()
+    }
+
     fn urls(&self) -> Vec<String> {
         self.named(&VCardProperty::Url)
             .map(text)
@@ -248,6 +262,8 @@ impl Card {
                         | VCardProperty::Tel
                         | VCardProperty::Nickname
                         | VCardProperty::Org
+                        | VCardProperty::Title
+                        | VCardProperty::Role
                         | VCardProperty::Adr
                         | VCardProperty::Url
                         | VCardProperty::Bday
@@ -272,6 +288,8 @@ pub fn decode(bytes: &[u8]) -> Result<Contact> {
         birthday: card.birthday(),
         phone_numbers: card.telephones(),
         organizations: card.organizations(),
+        titles: card.titles(),
+        roles: card.roles(),
         postal_addresses: card.addresses(),
         urls: card.urls(),
         other: card.other(),
@@ -377,6 +395,14 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
         entries.push(entry(VCardProperty::Org, c.organizations.clone()));
     }
 
+    for t in &c.titles {
+        entries.push(entry(VCardProperty::Title, vec![t.clone()]));
+    }
+
+    for r in &c.roles {
+        entries.push(entry(VCardProperty::Role, vec![r.clone()]));
+    }
+
     for a in &c.postal_addresses {
         let types = std::iter::once(a.id.clone()).chain(a.preferred.then(|| "pref".to_string()));
         let value = [
@@ -439,6 +465,8 @@ mod tests {
             }],
             nicknames: vec!["bobby".into(), "bo".into()],
             organizations: vec!["Acme".into()],
+            titles: vec!["Engineer".into()],
+            roles: vec!["Mentor".into()],
             postal_addresses: vec![PostalAddress {
                 id: "home".into(),
                 street: "1 A St".into(),
@@ -455,7 +483,7 @@ mod tests {
     fn encodes_vcard_3() {
         let expected = "BEGIN:VCARD\nVERSION:3.0\nBDAY:1980-02-03\nN:Q Smith;Bob;;;\n\
             FN:Bob Q Smith\nEMAIL:b@x.org\nEMAIL;TYPE=pref:c@x.org\nTEL;TYPE=cell:0123\n\
-            NICKNAME:bobby,bo\nORG:Acme\nADR;TYPE=home:;;1 A St;;;AB1;UK\nURL:http://x\n\
+            NICKNAME:bobby,bo\nORG:Acme\nTITLE:Engineer\nROLE:Mentor\nADR;TYPE=home:;;1 A St;;;AB1;UK\nURL:http://x\n\
             END:VCARD\n";
         assert_eq!(encode(&bob()).unwrap(), expected);
     }

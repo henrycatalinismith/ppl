@@ -26,9 +26,11 @@ _1st_arguments=(
   "push:Execute 'git push' in the address book directory"
   "remote:Execute 'git remote' in the address book directory"
   "rm:Delete a contact"
+  "role:List, show or change roles"
   "scrape:Scrape contact details from stdin"
   "shell:Interactive mode"
   "show:Display the full details of a contact"
+  "title:List, show or change job titles"
   "url:List, show or change URLs"
   "version:Display ppl version information"
 )
@@ -46,7 +48,7 @@ fi
 
 # Commands which take nicknames
 local -a nick_cmds
-nick_cmds=(age bday email mv name nick org phone post rm show url)
+nick_cmds=(age bday email mv name nick org phone post rm role show title url)
 
 # Complete nick names if appropriate
 if (( CURRENT == 2 )) && [[ -n ${(M)nick_cmds:#${words[1]}} ]] ; then

@@ -26,6 +26,16 @@ __ppl()
     return 0
   fi
 
+  if __ppl_needs_contact_title; then
+    COMPREPLY=($(__ppl_suggest_contact_title))
+    return 0
+  fi
+
+  if __ppl_needs_contact_role; then
+    COMPREPLY=($(__ppl_suggest_contact_role))
+    return 0
+  fi
+
   if __ppl_needs_contact_phone_numher; then
     COMPREPLY=($(__ppl_suggest_contact_phone_numher))
     return 0
@@ -101,6 +111,24 @@ __ppl_needs_contact_organization()
   fi
 }
 
+__ppl_needs_contact_title()
+{
+  if [ "${COMP_WORDS[1]}" == "title" ] && [ "$COMP_CWORD" == 3 ]; then
+    return 0
+  else
+    return 1
+  fi
+}
+
+__ppl_needs_contact_role()
+{
+  if [ "${COMP_WORDS[1]}" == "role" ] && [ "$COMP_CWORD" == 3 ]; then
+    return 0
+  else
+    return 1
+  fi
+}
+
 __ppl_needs_contact_phone_numher()
 {
   if [ "${COMP_WORDS[1]}" == "phone" ] && [ "$COMP_CWORD" == 3 ]; then
@@ -150,6 +178,16 @@ __ppl_suggest_contact_organization()
   compgen -W "$(__ppl_contact_organizations ${COMP_WORDS[2]})" -- ${COMP_WORDS[$COMP_CWORD]}
 }
 
+__ppl_suggest_contact_title()
+{
+  compgen -W "$(__ppl_contact_titles ${COMP_WORDS[2]})" -- ${COMP_WORDS[$COMP_CWORD]}
+}
+
+__ppl_suggest_contact_role()
+{
+  compgen -W "$(__ppl_contact_roles ${COMP_WORDS[2]})" -- ${COMP_WORDS[$COMP_CWORD]}
+}
+
 __ppl_suggest_contact_phone_numher()
 {
   compgen -W "$(__ppl_contact_phone_numbers ${COMP_WORDS[2]})" -- ${COMP_WORDS[$COMP_CWORD]}
@@ -172,7 +210,9 @@ __ppl_commands_needing_contact_ids()
   echo "phone"
   echo "post"
   echo "rm"
+  echo "role"
   echo "show"
+  echo "title"
   echo "url"
 }
 
@@ -204,9 +244,11 @@ __ppl_commands()
   echo "push"
   echo "remote"
   echo "rm"
+  echo "role"
   echo "scrape"
   echo "shell"
   echo "show"
+  echo "title"
   echo "url"
   echo "version"
 }
@@ -229,6 +271,16 @@ __ppl_contact_nicknames()
 __ppl_contact_organizations()
 {
   ppl org $1
+}
+
+__ppl_contact_titles()
+{
+  ppl title $1
+}
+
+__ppl_contact_roles()
+{
+  ppl role $1
 }
 
 __ppl_contact_phone_numbers()
