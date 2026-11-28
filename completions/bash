@@ -187,6 +187,7 @@ __ppl_commands()
   echo "add"
   echo "age"
   echo "bday"
+  echo "bdays"
   echo "completion"
   echo "email"
   echo "grep"

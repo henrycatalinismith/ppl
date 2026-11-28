@@ -383,6 +383,16 @@ fn birthday_years_ago(w: &mut PplWorld, id: String, years: u32) {
     w.ppl(&format!("bday {id} {}", date.format("%Y-%m-%d")));
 }
 
+#[given(regex = r"^(bob)'s (\d+)(?:st|nd|rd|th) birthday is in (\d+) days?$")]
+#[when(regex = r"^(bob)'s (\d+)(?:st|nd|rd|th) birthday is in (\d+) days?$")]
+#[then(regex = r"^(bob)'s (\d+)(?:st|nd|rd|th) birthday is in (\d+) days?$")]
+fn birthday_in_days(w: &mut PplWorld, id: String, age: u32, days: u64) {
+    let date = (Local::now().date_naive() + chrono::Days::new(days))
+        .checked_sub_months(Months::new(age * 12))
+        .unwrap();
+    w.ppl(&format!("bday {id} {}", date.format("%Y-%m-%d")));
+}
+
 #[given(regex = r"^it should output (\d+) lines?$")]
 #[when(regex = r"^it should output (\d+) lines?$")]
 #[then(regex = r"^it should output (\d+) lines?$")]

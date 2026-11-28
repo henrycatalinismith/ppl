@@ -2,6 +2,7 @@ mod add;
 mod age;
 mod attribute;
 mod bday;
+mod bdays;
 mod completion;
 mod email;
 mod init;
@@ -60,6 +61,8 @@ enum Cmd {
     Age(age::AgeOptions),
     /// List, show or change birthdays
     Bday(bday::BdayOptions),
+    /// List upcoming birthdays
+    Bdays(bdays::BdaysOptions),
     /// Output shell completion function
     Completion(completion::CompletionOptions),
     /// Show or change a contact's email address
@@ -258,6 +261,7 @@ impl App {
             Cmd::Add(o) => self.add(&o),
             Cmd::Age(o) => self.age(&o),
             Cmd::Bday(o) => self.bday(&o),
+            Cmd::Bdays(o) => self.bdays(&o),
             Cmd::Completion(o) => self.completion(&o),
             Cmd::Email(o) => self.email(&o),
             Cmd::Grep(p) => self.external("git grep", &p.args),

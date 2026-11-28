@@ -103,6 +103,36 @@ pub fn address_book_birthdays(book: &AddressBook, colors: &Colors) -> String {
     })
 }
 
+/// Contacts whose birthday falls within `days` days of `today`, soonest first.
+pub fn address_book_upcoming_birthdays(
+    book: &AddressBook,
+    colors: &Colors,
+    today: NaiveDate,
+    days: i64,
+) -> String {
+    let mut upcoming: Vec<_> = book
+        .contacts
+        .iter()
+        .filter_map(|c| {
+            let next = crate::dates::next_anniversary(c.birthday?, today);
+            let until = (next - today).num_days();
+            (until <= days).then_some((until, next, c))
+        })
+        .collect();
+    upcoming.sort_by(|a, b| (a.0, &a.2.id).cmp(&(b.0, &b.2.id)));
+    let mut table = Table::new(&["id", "birthday", "days", "age"], colors);
+    for (until, next, c) in upcoming {
+        let when = match until {
+            0 => "today".to_string(),
+            1 => "tomorrow".to_string(),
+            n => format!("in {n} days"),
+        };
+        let age = c.age(next).map(|a| a.to_string()).unwrap_or_default();
+        table.add_row(vec![id_cell(c), date_string(next), when, age]);
+    }
+    table.render()
+}
+
 pub fn address_book_email_addresses(book: &AddressBook, colors: &Colors) -> String {
     list(book, "email_addresses", colors, |c| {
         c.email_addresses

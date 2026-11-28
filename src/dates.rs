@@ -118,9 +118,39 @@ pub fn parse(input: &str, today: NaiveDate) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(year.unwrap_or(today.year()), month, day)
 }
 
+/// The next anniversary of `date` on or after `today`. Leap-day birthdays
+/// fall on 28 February in common years.
+pub fn next_anniversary(date: NaiveDate, today: NaiveDate) -> NaiveDate {
+    let on = |year: i32| {
+        NaiveDate::from_ymd_opt(year, date.month(), date.day())
+            .or_else(|| NaiveDate::from_ymd_opt(year, 2, 28))
+            .unwrap()
+    };
+    let this_year = on(today.year());
+    if this_year >= today {
+        this_year
+    } else {
+        on(today.year() + 1)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_next_anniversary() {
+        let d = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        let today = d(2026, 11, 28);
+        assert_eq!(next_anniversary(d(1980, 11, 28), today), d(2026, 11, 28));
+        assert_eq!(next_anniversary(d(1980, 12, 2), today), d(2026, 12, 2));
+        assert_eq!(next_anniversary(d(1980, 1, 5), today), d(2027, 1, 5));
+        assert_eq!(next_anniversary(d(1980, 2, 29), today), d(2027, 2, 28));
+        assert_eq!(
+            next_anniversary(d(1980, 2, 29), d(2027, 3, 1)),
+            d(2028, 2, 29)
+        );
+    }
 
     #[test]
     fn parses_common_formats() {

@@ -10,6 +10,7 @@ _1st_arguments=(
   "add:Add a new contact"
   "age:List or show contacts's ages"
   "bday:List, show or change birthdays"
+  "bdays:List upcoming birthdays"
   "completion:Output shell completion function"
   "email:Show or change a contact's email address"
   "init:Create an empty address book"
