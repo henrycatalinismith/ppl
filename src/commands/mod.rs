@@ -149,23 +149,12 @@ fn route(argument: Option<&str>, aliases: &Section) -> Route {
     Route::Command(find_command("help").unwrap())
 }
 
-/// Writes to stdout and stderr like Ruby's `puts`, minus carriage returns.
 fn line(s: &str) {
-    let s = s.replace('\r', "");
-    let mut out = io::stdout().lock();
-    let _ = out.write_all(s.as_bytes());
-    if !s.ends_with('\n') {
-        let _ = out.write_all(b"\n");
-    }
+    println!("{s}");
 }
 
 fn error_line(s: &str) {
-    let s = s.replace('\r', "");
-    if s.ends_with('\n') {
-        eprint!("{s}");
-    } else {
-        eprintln!("{s}");
-    }
+    eprintln!("{s}");
 }
 
 pub struct App {

@@ -57,7 +57,7 @@ fn command(augment: Augment) -> Command {
 }
 
 pub fn help(banner: &str, augment: Augment) -> String {
-    let mut out = format!("{banner}\n");
+    let mut out = banner.to_string();
     for a in command(augment).get_arguments() {
         let (Some(long), false) = (a.get_long(), a.is_hide_set()) else {
             continue;
@@ -86,8 +86,8 @@ pub fn help(banner: &str, augment: Augment) -> String {
                 ""
             )
         };
-        out.push_str(&line);
         out.push('\n');
+        out.push_str(&line);
     }
     out
 }
@@ -173,7 +173,7 @@ mod tests {
              \x20   -d, --delete                     delete email address\n\
              \x20   -p, --preferred                  mark address as preferred\n\
              \x20   -P, --not-preferred              mark address as not preferred\n\
-             \x20       --format <format>            specify a custom output format\n"
+             \x20       --format <format>            specify a custom output format"
         );
     }
 

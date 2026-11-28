@@ -18,7 +18,7 @@ impl App {
             "zsh" => ZSH_COMPLETION,
             _ => return Err(Error::CompletionNotFound(shell.clone())),
         };
-        line(script);
+        print!("{script}");
         Ok(true)
     }
 }
