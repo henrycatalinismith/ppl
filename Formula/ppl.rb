@@ -1,8 +1,8 @@
 class Ppl < Formula
   desc "Command-line address book"
   homepage "https://henry.catalinismith.se/ppl/"
-  url "https://static.crates.io/crates/ppl-cli/ppl-cli-6.0.0.crate"
-  sha256 "e0094d385ef1bd8f56ed4d846ada415cc57217bfaddc7fdf1bf98e57757f610b"
+  url "https://static.crates.io/crates/ppl-cli/ppl-cli-6.1.0.crate"
+  sha256 "c6e2682bb727f1fc472e118a9e7bbd3b7d6867eaf2a10f26899923728a7aa7df"
   license "MIT"
   head "https://github.com/henrycatalinismith/ppl.git", branch: "main"
 
