@@ -777,7 +777,8 @@ mod tests {
         ] {
             assert!(out.contains(line), "{line} missing from:\n{out}");
         }
-        let tiff = "BEGIN:VCARD\nVERSION:3.0\nFN:Bob\nPHOTO;ENCODING=b:TU0AKgAKxEi87qv/\nEND:VCARD\n";
+        let tiff =
+            "BEGIN:VCARD\nVERSION:3.0\nFN:Bob\nPHOTO;ENCODING=b:TU0AKgAKxEi87qv/\nEND:VCARD\n";
         let tiff = migrate(tiff.as_bytes()).unwrap().encoded.unwrap();
         assert!(
             tiff.contains("PHOTO:data:image/tiff;base64,TU0AKgAK"),
