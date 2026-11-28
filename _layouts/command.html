@@ -37,6 +37,9 @@
       <li{%if page.command == "ls"%} class="active"{% endif %}>
         <a href="{{ "/documentation/commands/ls" | relative_url }}">ls</a>
       </li>
+      <li{%if page.command == "migrate"%} class="active"{% endif %}>
+        <a href="{{ "/documentation/commands/migrate" | relative_url }}">migrate</a>
+      </li>
       <li{%if page.command == "mutt"%} class="active"{% endif %}>
         <a href="{{ "/documentation/commands/mutt" | relative_url }}">mutt</a>
       </li>
