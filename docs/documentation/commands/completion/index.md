@@ -33,6 +33,6 @@ The following shells are supported:
 
 ### See Also
 
-* [Bash Integration Guide](/documentation/integration/bash)
-* [ZSH Integration Guide](/documentation/integration/zsh)
+* [Bash Integration Guide]({{ "/documentation/integration/bash" | relative_url }})
+* [ZSH Integration Guide]({{ "/documentation/integration/zsh" | relative_url }})
 

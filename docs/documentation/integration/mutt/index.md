@@ -29,7 +29,7 @@ is as simple as pressing the `a` key.
 
     macro index,pager a "<pipe-message>ppl scrape --sender<return>"
 
-This macro uses the [scrape](/documentation/commands/scrape) command to pull out
+This macro uses the [scrape]({{ "/documentation/commands/scrape" | relative_url }}) command to pull out
 the sender's email address and name (if available), and adds them to the address
 book.
 

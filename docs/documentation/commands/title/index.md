@@ -43,6 +43,6 @@ Job titles are stored in the vCard `TITLE` property.
 
 ### See Also
 
-* [ppl org](/documentation/commands/org)
-* [ppl role](/documentation/commands/role)
-* [color output](/documentation/configuration/color_title)
+* [ppl org]({{ "/documentation/commands/org" | relative_url }})
+* [ppl role]({{ "/documentation/commands/role" | relative_url }})
+* [color output]({{ "/documentation/configuration/color_title" | relative_url }})

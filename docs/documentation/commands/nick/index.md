@@ -40,5 +40,5 @@ without any ANSI color escape codes, regardless of any configuration settings.
 
 ### See Also
 
-* [color output](/documentation/configuration/color_nick)
+* [color output]({{ "/documentation/configuration/color_nick" | relative_url }})
 

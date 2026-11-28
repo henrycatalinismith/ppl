@@ -9,12 +9,12 @@ author_url: https://henry.catalinismith.se/
 ---
 
 If your ppl address book is cloned on multiple computers, you're probably
-accustomed to using [pull](/documentation/commands/pull/) and
-[push](/documentation/commands/pull/) to synchronise your data using Git. If so,
+accustomed to using [pull]({{ "/documentation/commands/pull/" | relative_url }}) and
+[push]({{ "/documentation/commands/pull/" | relative_url }}) to synchronise your data using Git. If so,
 that's great. You're making the most of ppl's core functionality. But you could
 probably be making more of its convenience-oriented features.
 
-ppl allows you to configure [aliases](/documentation/configuration/alias/) as
+ppl allows you to configure [aliases]({{ "/documentation/configuration/alias/" | relative_url }}) as
 shorcuts for often-used commands, or as a way of composing commands together.
 Here's an alias called `sync` which does the latter.
 

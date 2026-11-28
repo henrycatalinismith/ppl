@@ -6,7 +6,7 @@ config_section: color "phone"
 ---
 
 This section dictates the color of the output of the
-[phone](/documentation/commands/phone) command.
+[phone]({{ "/documentation/commands/phone" | relative_url }}) command.
 
 ### Example
 
@@ -18,5 +18,5 @@ This section dictates the color of the output of the
 
 ### See Also
 
-* [List of supported colors](/documentation/configuration/color#list_of_supported_colors)
+* [List of supported colors]({{ "/documentation/configuration/color#list_of_supported_colors" | relative_url }})
 

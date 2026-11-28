@@ -19,7 +19,7 @@ ppl remote - Execute `git remote` in the address book directory
 
 This command is an alias of `git remote`. It is intended to make it more
 convenient to use git to synchronise your address book. See the documentation
-for [git pull](/documentation/commands/pull) for more details.
+for [git pull]({{ "/documentation/commands/pull" | relative_url }}) for more details.
 
 Note that this command literally executes the git command `remote` in the
 address book directory. If you don't have the git CLI tool installed, this
@@ -35,6 +35,6 @@ command will not work.
 ### See Also
 
 * [git remote](http://git-scm.com/docs/git-remote)
-* [ppl pull](/documentation/commands/pull)
-* [ppl push](/documentation/commands/push)
+* [ppl pull]({{ "/documentation/commands/pull" | relative_url }})
+* [ppl push]({{ "/documentation/commands/push" | relative_url }})
 

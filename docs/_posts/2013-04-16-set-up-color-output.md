@@ -25,7 +25,7 @@ output, highlighting them in cyan to maximize their visibility.
 Configuring ppl to colorize the output of ls like in the above example is
 extremely easy, and will be especially familiar to you if you're already used to
 configuring git. Here are the exact config file contents necesssary to show
-contact IDs in cyan in the output of [ppl ls](/documentation/commands/ls).
+contact IDs in cyan in the output of [ppl ls]({{ "/documentation/commands/ls" | relative_url }}).
 
     [color]
         ls = true
@@ -40,8 +40,8 @@ about a month old at the time of writing.
 
 Now that you know the basic gist of how to configure color, you'll probably be
 glad to know that there's some fairly extensive [reference documentation for this
-functionality](/documentation/configuration/color), including a [list of
-supported colors](/documentation/configuration/color/#list_of_supported_colors)
+functionality]({{ "/documentation/configuration/color" | relative_url }}), including a [list of
+supported colors]({{ "/documentation/configuration/color/#list_of_supported_colors" | relative_url }})
 and an example for each command which shows the [full list of configurable text
-elements](/documentation/configuration/color_ls).
+elements]({{ "/documentation/configuration/color_ls" | relative_url }}).
 

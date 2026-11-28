@@ -43,6 +43,6 @@ contact plays in their organization, as opposed to their job title.
 
 ### See Also
 
-* [ppl org](/documentation/commands/org)
-* [ppl title](/documentation/commands/title)
-* [color output](/documentation/configuration/color_role)
+* [ppl org]({{ "/documentation/commands/org" | relative_url }})
+* [ppl title]({{ "/documentation/commands/title" | relative_url }})
+* [color output]({{ "/documentation/configuration/color_role" | relative_url }})

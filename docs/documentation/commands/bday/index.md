@@ -36,7 +36,7 @@ any of these formats:
 Month and weekday names may be abbreviated to three or more letters.
 
 Birthdays without a year are shown as `--MM-DD`, such as `--03-02`, and
-those contacts have no [age](/documentation/commands/age).
+those contacts have no [age]({{ "/documentation/commands/age" | relative_url }}).
 
 ### Examples
 
@@ -50,4 +50,4 @@ those contacts have no [age](/documentation/commands/age).
 
 ### See Also
 
-* [color output](/documentation/configuration/color_bday)
+* [color output]({{ "/documentation/configuration/color_bday" | relative_url }})

@@ -60,5 +60,5 @@ email` in several ways. This customizability is similar in usage to a typical
 
 ### See Also
 
-* [color output](/documentation/configuration/color_email)
+* [color output]({{ "/documentation/configuration/color_email" | relative_url }})
 
