@@ -4,7 +4,7 @@ pub const COMMAND: Command = builtin(
     "show",
     "Display the full details of a contact",
     "usage: ppl show <contact>",
-    &[],
+    opts::none,
 );
 
 impl App {

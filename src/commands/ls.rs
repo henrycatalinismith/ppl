@@ -4,28 +4,23 @@ pub const COMMAND: Command = builtin(
     "ls",
     "List all contacts",
     "usage: ppl ls",
-    &[
-        arg(
-            None,
-            "format",
-            "<format>",
-            "format",
-            "specify a custom output format",
-        ),
-        arg(
-            None,
-            "pretty",
-            "<format>",
-            "pretty",
-            "specify a custom output format",
-        ),
-    ],
+    LsOptions::augment_args,
 );
 
+#[derive(Args)]
+pub(super) struct LsOptions {
+    /// specify a custom output format
+    #[arg(long, value_name = "<format>")]
+    format: Option<String>,
+    /// specify a custom output format
+    #[arg(long, value_name = "<format>")]
+    pretty: Option<String>,
+}
+
 impl App {
-    pub(super) fn ls(&self, options: &Options) -> Result<bool> {
+    pub(super) fn ls(&self, options: &LsOptions) -> Result<bool> {
         let book = self.storage()?.load_address_book()?;
-        let format = if let Some(preset) = options.str("pretty") {
+        let format = if let Some(preset) = options.pretty.as_deref() {
             let presets = self
                 .config
                 .pretty()
@@ -41,7 +36,7 @@ impl App {
                 None => return Err(Error::Other("undefined method 'scan' for nil".into())),
             }
         } else {
-            options.str("format").map(String::from)
+            options.format.clone()
         };
         let output = match format {
             Some(f) => book

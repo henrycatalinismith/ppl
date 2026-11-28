@@ -4,7 +4,7 @@ pub const COMMAND: Command = builtin(
     "help",
     "Show a list of commands",
     "Usage: ppl [options]",
-    &[],
+    opts::none,
 );
 
 impl App {

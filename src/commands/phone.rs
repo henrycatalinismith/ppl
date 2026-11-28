@@ -4,34 +4,27 @@ pub const COMMAND: Command = builtin(
     "phone",
     "List, show or change phone numbers",
     "usage: ppl phone <contact> [<number>]",
-    &[
-        flag(Some('d'), "delete", "delete", true, "delete phone number"),
-        arg(
-            Some('t'),
-            "type",
-            "<type>",
-            "type",
-            "set the phone number's type",
-        ),
-        flag(
-            Some('p'),
-            "preferred",
-            "preferred",
-            true,
-            "mark phone number as preferred",
-        ),
-        flag(
-            Some('P'),
-            "not-preferred",
-            "preferred",
-            false,
-            "mark phone number as not preferred",
-        ),
-    ],
+    PhoneOptions::augment_args,
 );
 
+#[derive(Args)]
+pub(super) struct PhoneOptions {
+    /// delete phone number
+    #[arg(short, long)]
+    delete: bool,
+    /// set the phone number's type
+    #[arg(short, long, value_name = "<type>")]
+    r#type: Option<String>,
+    /// mark phone number as preferred
+    #[arg(short = 'p', long, overrides_with = "not_preferred")]
+    preferred: bool,
+    /// mark phone number as not preferred
+    #[arg(short = 'P', long, overrides_with = "preferred")]
+    not_preferred: bool,
+}
+
 impl App {
-    pub(super) fn phone(&self, args: &[String], options: &Options) -> Result<bool> {
+    pub(super) fn phone(&self, args: &[String], options: &PhoneOptions) -> Result<bool> {
         let storage = self.storage()?;
         let colors = self.colors("phone");
         match (args.first(), args.get(1)) {
@@ -45,7 +38,7 @@ impl App {
             }
             (Some(id), Some(number)) => {
                 let mut contact = storage.require_contact(id)?;
-                if options.is_set("delete") {
+                if options.delete {
                     contact.phone_numbers.retain(|p| &p.number != number);
                 } else {
                     let exists = contact.phone_numbers.iter().any(|p| &p.number == number);
@@ -66,10 +59,10 @@ impl App {
                         targets = vec![contact.phone_numbers.len() - 1];
                     }
                     for i in targets {
-                        if let Some(t) = options.str("type") {
+                        if let Some(t) = options.r#type.as_deref() {
                             contact.phone_numbers[i].kind = Some(t.to_string());
                         }
-                        match options.flag("preferred") {
+                        match preferred(options.preferred, options.not_preferred) {
                             Some(true) => {
                                 for p in &mut contact.phone_numbers {
                                     p.preferred = &p.number == number;

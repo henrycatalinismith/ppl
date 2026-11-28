@@ -4,7 +4,7 @@ pub const COMMAND: Command = builtin(
     "mv",
     "Rename a contact",
     "usage: ppl mv <contact> <new ID>",
-    &[],
+    opts::none,
 );
 
 impl App {

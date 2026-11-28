@@ -35,7 +35,9 @@ use crate::entity::{AddressBook, Contact, EmailAddress, Name, PhoneNumber, Posta
 use crate::error::{Error, Result};
 use crate::format::{self, Colors};
 use crate::ini::Value;
-use crate::opts::{arg, flag, Options, Outcome, Parser, Switch};
+use clap::{ArgMatches, Args};
+
+use crate::opts::{self, preferred, Augment, Outcome};
 use crate::storage::{Git, Storage};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -49,7 +51,7 @@ pub struct Command {
 pub enum Kind {
     Builtin {
         banner: &'static str,
-        switches: &'static [Switch],
+        args: Augment,
     },
     /// Runs a shell command in the address book directory.
     External(&'static str),
@@ -59,12 +61,12 @@ const fn builtin(
     name: &'static str,
     description: &'static str,
     banner: &'static str,
-    switches: &'static [Switch],
+    args: Augment,
 ) -> Command {
     Command {
         name,
         description,
-        kind: Kind::Builtin { banner, switches },
+        kind: Kind::Builtin { banner, args },
     }
 }
 
@@ -218,7 +220,7 @@ impl App {
             Ok(r) => r,
             Err(e) => return self.report(Err(e), ""),
         };
-        let (name, banner, switches) = match routed {
+        let (name, banner, augment) = match routed {
             Route::Alias(command) => return self.report(self.external(&command, args), ""),
             Route::Command(Command {
                 kind: Kind::External(command),
@@ -226,19 +228,18 @@ impl App {
             }) => return self.report(self.external(command, args), ""),
             Route::Command(Command {
                 name,
-                kind: Kind::Builtin { banner, switches },
+                kind: Kind::Builtin { banner, args },
                 ..
-            }) => (*name, *banner, *switches),
+            }) => (*name, *banner, *args),
         };
 
-        let parser = Parser { banner, switches };
-        let help = parser.help();
-        let result = parser.parse(args).and_then(|outcome| match outcome {
+        let help = opts::help(banner, augment);
+        let result = opts::parse(banner, augment, args).and_then(|outcome| match outcome {
             Outcome::Help(text) => {
                 line(&text);
                 Ok(true)
             }
-            Outcome::Parsed(args, options) => self.execute(name, args, options),
+            Outcome::Parsed(args, matches) => self.execute(name, args, &matches),
         });
         self.report(result, &help)
     }
@@ -259,28 +260,28 @@ impl App {
         }
     }
 
-    fn execute(&self, name: &str, args: Vec<String>, options: Options) -> Result<bool> {
+    fn execute(&self, name: &str, args: Vec<String>, m: &ArgMatches) -> Result<bool> {
         match name {
             "add" => self.add(&args),
             "age" => self.age(&args),
             "bday" => self.bday(&args),
             "completion" => self.completion(&args),
-            "email" => self.email(&args, &options),
+            "email" => self.email(&args, &opts::get(m)),
             "help" => self.help(),
             "init" => self.init(&args),
-            "ls" => self.ls(&options),
-            "mutt" => self.mutt(&args, &options),
+            "ls" => self.ls(&opts::get(m)),
+            "mutt" => self.mutt(&args, &opts::get(m)),
             "mv" => self.mv(&args),
-            "name" => self.name(&args, &options),
-            "nick" => self.nick(&args, &options),
-            "org" => self.org(&args, &options),
-            "phone" => self.phone(&args, &options),
-            "post" => self.post(&args, &options),
+            "name" => self.name(&args, &opts::get(m)),
+            "nick" => self.nick(&args, &opts::get(m)),
+            "org" => self.org(&args, &opts::get(m)),
+            "phone" => self.phone(&args, &opts::get(m)),
+            "post" => self.post(&args, &opts::get(m)),
             "rm" => self.rm(&args),
-            "scrape" => self.scrape(&options),
+            "scrape" => self.scrape(&opts::get(m)),
             "shell" => self.shell(),
             "show" => self.show(&args),
-            "url" => self.url(&args, &options),
+            "url" => self.url(&args, &opts::get(m)),
             "version" => self.version(),
             _ => unreachable!("unknown command {name}"),
         }

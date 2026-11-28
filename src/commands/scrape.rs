@@ -4,34 +4,29 @@ pub const COMMAND: Command = builtin(
     "scrape",
     "Scrape contact details from stdin",
     "usage: ppl scrape [<options>]",
-    &[
-        flag(
-            Some('q'),
-            "quiet",
-            "quiet",
-            true,
-            "Add contacts to the address book without prompting",
-        ),
-        flag(
-            Some('s'),
-            "sender",
-            "sender",
-            true,
-            "Scrape the sender's contact details",
-        ),
-    ],
+    ScrapeOptions::augment_args,
 );
 
+#[derive(Args)]
+pub(super) struct ScrapeOptions {
+    /// Add contacts to the address book without prompting
+    #[arg(short, long)]
+    quiet: bool,
+    /// Scrape the sender's contact details
+    #[arg(short, long)]
+    sender: bool,
+}
+
 impl App {
-    pub(super) fn scrape(&self, options: &Options) -> Result<bool> {
+    pub(super) fn scrape(&self, options: &ScrapeOptions) -> Result<bool> {
         let mut email = Vec::new();
         io::stdin().read_to_end(&mut email)?;
         let mut contacts = Vec::new();
-        if options.is_set("sender") {
+        if options.sender {
             contacts.extend(self.scrape_sender(&email)?);
         }
         for contact in contacts {
-            if options.is_set("quiet") || confirm_contact(&contact)? {
+            if options.quiet || confirm_contact(&contact)? {
                 self.storage()?.save_contact(&contact)?;
             }
         }

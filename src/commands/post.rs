@@ -1,42 +1,59 @@
 use super::*;
 
-const PO_BOX: Switch = Switch {
-    show_short: false,
-    ..arg(Some('p'), "po-box", "<po-box>", "po_box", "")
-};
-
 pub const COMMAND: Command = builtin(
     "post",
     "List, show or change postal addresses",
     "usage: ppl post <contact> [address]",
-    &[
-        arg(Some('s'), "street", "<street-address>", "street", ""),
-        arg(Some('z'), "postal-code", "<postal-code>", "postal_code", ""),
-        PO_BOX,
-        arg(Some('l'), "locality", "<locality>", "locality", ""),
-        arg(Some('r'), "region", "<region>", "region", ""),
-        arg(Some('c'), "country", "<country>", "country", ""),
-        flag(Some('d'), "delete", "delete", true, ""),
-        arg(Some('m'), "move", "<new-id>", "new_id", ""),
-        flag(
-            Some('p'),
-            "preferred",
-            "preferred",
-            true,
-            "mark address as preferred",
-        ),
-        flag(
-            Some('P'),
-            "not-preferred",
-            "preferred",
-            false,
-            "mark address as not preferred",
-        ),
-    ],
+    PostOptions::augment_args,
 );
 
+#[derive(Args)]
+pub(super) struct PostOptions {
+    #[arg(short, long, value_name = "<street-address>")]
+    street: Option<String>,
+    #[arg(short = 'z', long, value_name = "<postal-code>")]
+    postal_code: Option<String>,
+    #[arg(long, value_name = "<po-box>")]
+    po_box: Option<String>,
+    #[arg(short, long, value_name = "<locality>")]
+    locality: Option<String>,
+    #[arg(short, long, value_name = "<region>")]
+    region: Option<String>,
+    #[arg(short, long, value_name = "<country>")]
+    country: Option<String>,
+    #[arg(short, long)]
+    delete: bool,
+    #[arg(short = 'm', long = "move", value_name = "<new-id>")]
+    new_id: Option<String>,
+    /// mark address as preferred
+    #[arg(short = 'p', long, overrides_with = "not_preferred")]
+    preferred: bool,
+    /// mark address as not preferred
+    #[arg(short = 'P', long, overrides_with = "preferred")]
+    not_preferred: bool,
+}
+
+impl PostOptions {
+    fn is_empty(&self) -> bool {
+        !self.delete
+            && !self.preferred
+            && !self.not_preferred
+            && [
+                &self.street,
+                &self.postal_code,
+                &self.po_box,
+                &self.locality,
+                &self.region,
+                &self.country,
+                &self.new_id,
+            ]
+            .iter()
+            .all(|o| o.is_none())
+    }
+}
+
 impl App {
-    pub(super) fn post(&self, args: &[String], options: &Options) -> Result<bool> {
+    pub(super) fn post(&self, args: &[String], options: &PostOptions) -> Result<bool> {
         let storage = self.storage()?;
         let Some(id) = args.first() else {
             let book = storage.load_address_book()?;
@@ -56,7 +73,7 @@ impl App {
             return Ok(true);
         };
 
-        if options.is_set("delete") {
+        if options.delete {
             if !contact.postal_addresses.iter().any(|a| &a.id == address_id) {
                 return Err(Error::PostalAddressNotFound(address_id.clone()));
             }
@@ -82,8 +99,8 @@ impl App {
         {
             Some(i) => {
                 update_postal_address(&mut contact.postal_addresses, i, options);
-                if let Some(new_id) = options.str("new_id") {
-                    if contact.postal_addresses.iter().any(|a| a.id == new_id) {
+                if let Some(new_id) = &options.new_id {
+                    if contact.postal_addresses.iter().any(|a| &a.id == new_id) {
                         return Err(Error::Other(format!(
                             "Address '{new_id}' is already in use"
                         )));
@@ -105,22 +122,22 @@ impl App {
     }
 }
 
-fn update_postal_address(addresses: &mut [PostalAddress], i: usize, options: &Options) {
+fn update_postal_address(addresses: &mut [PostalAddress], i: usize, options: &PostOptions) {
     let address = &mut addresses[i];
-    for (key, field) in [
-        ("country", &mut address.country),
-        ("locality", &mut address.locality),
-        ("po_box", &mut address.po_box),
-        ("postal_code", &mut address.postal_code),
-        ("region", &mut address.region),
-        ("street", &mut address.street),
+    for (value, field) in [
+        (&options.country, &mut address.country),
+        (&options.locality, &mut address.locality),
+        (&options.po_box, &mut address.po_box),
+        (&options.postal_code, &mut address.postal_code),
+        (&options.region, &mut address.region),
+        (&options.street, &mut address.street),
     ] {
-        if let Some(v) = options.str(key) {
-            *field = v.to_string();
+        if let Some(v) = value {
+            *field = v.clone();
         }
     }
     let id = address.id.clone();
-    match options.flag("preferred") {
+    match preferred(options.preferred, options.not_preferred) {
         Some(true) => {
             for a in addresses.iter_mut() {
                 a.preferred = a.id == id;

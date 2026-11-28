@@ -1,6 +1,11 @@
 use super::*;
 
-pub const COMMAND: Command = builtin("rm", "Delete a contact", "usage: ppl rm <contact>", &[]);
+pub const COMMAND: Command = builtin(
+    "rm",
+    "Delete a contact",
+    "usage: ppl rm <contact>",
+    opts::none,
+);
 
 impl App {
     pub(super) fn rm(&self, args: &[String]) -> Result<bool> {

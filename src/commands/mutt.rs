@@ -4,21 +4,22 @@ pub const COMMAND: Command = builtin(
     "mutt",
     "Integration with mutt's query_command",
     "usage: ppl mutt <query>",
-    &[flag(
-        Some('i'),
-        "ignore-case",
-        "ignore_case",
-        true,
-        "Turn off case sensitivity",
-    )],
+    MuttOptions::augment_args,
 );
 
+#[derive(Args)]
+pub(super) struct MuttOptions {
+    /// Turn off case sensitivity
+    #[arg(short, long)]
+    ignore_case: bool,
+}
+
 impl App {
-    pub(super) fn mutt(&self, args: &[String], options: &Options) -> Result<bool> {
+    pub(super) fn mutt(&self, args: &[String], options: &MuttOptions) -> Result<bool> {
         let query = args
             .first()
             .ok_or_else(|| usage("You must provide a query"))?;
-        let ignore_case = options.is_set("ignore_case");
+        let ignore_case = options.ignore_case;
         let matches_query = |s: &str| {
             if ignore_case {
                 s.to_lowercase().contains(&query.to_lowercase())

@@ -4,7 +4,7 @@ pub const COMMAND: Command = builtin(
     "init",
     "Create an empty address book",
     "usage: ppl init [directory]",
-    &[],
+    opts::none,
 );
 
 impl App {

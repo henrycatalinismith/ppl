@@ -1,6 +1,11 @@
 use super::*;
 
-pub const COMMAND: Command = builtin("age", "List or show contacts's ages", "usage: ppl age", &[]);
+pub const COMMAND: Command = builtin(
+    "age",
+    "List or show contacts's ages",
+    "usage: ppl age",
+    opts::none,
+);
 
 impl App {
     pub(super) fn age(&self, args: &[String]) -> Result<bool> {

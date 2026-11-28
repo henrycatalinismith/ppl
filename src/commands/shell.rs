@@ -1,6 +1,6 @@
 use super::*;
 
-pub const COMMAND: Command = builtin("shell", "Interactive mode", "usage: ppl shell", &[]);
+pub const COMMAND: Command = builtin("shell", "Interactive mode", "usage: ppl shell", opts::none);
 
 impl App {
     pub(super) fn shell(&self) -> Result<bool> {

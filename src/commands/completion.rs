@@ -7,7 +7,7 @@ pub const COMMAND: Command = builtin(
     "completion",
     "Output shell completion function",
     "usage: ppl completion <shell>",
-    &[],
+    opts::none,
 );
 
 impl App {

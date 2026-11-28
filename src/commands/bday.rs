@@ -4,7 +4,7 @@ pub const COMMAND: Command = builtin(
     "bday",
     "List, show or change birthdays",
     "usage: ppl birthday <contact> [<date>]",
-    &[],
+    opts::none,
 );
 
 impl App {

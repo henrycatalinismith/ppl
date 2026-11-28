@@ -5,14 +5,15 @@ impl App {
         &self,
         command: &str,
         args: &[String],
-        options: &Options,
+        delete: bool,
+        no_color: bool,
         values: fn(&mut Contact) -> &mut Vec<String>,
     ) -> Result<bool> {
         let storage = self.storage()?;
         let mut colors = self.colors(command);
         match (args.first(), args.get(1)) {
             (None, _) => {
-                if options.is_set("no_color") {
+                if no_color {
                     colors.clear();
                 }
                 let book = storage.load_address_book()?;
@@ -33,7 +34,7 @@ impl App {
             (Some(id), Some(value)) => {
                 let mut contact = storage.require_contact(id)?;
                 let list = values(&mut contact);
-                if options.is_set("delete") {
+                if delete {
                     list.retain(|v| v != value);
                 } else {
                     list.push(value.clone());

@@ -4,7 +4,7 @@ pub const COMMAND: Command = builtin(
     "add",
     "Add a new contact",
     "usage: ppl add <contact> <name>",
-    &[],
+    opts::none,
 );
 
 impl App {
