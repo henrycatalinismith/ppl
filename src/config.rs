@@ -14,7 +14,7 @@ pub fn home() -> PathBuf {
     env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
 }
 
-/// Ruby's `File.expand_path`: expands `~` and makes the path absolute.
+/// Expands `~` and makes the path absolute.
 pub fn expand_path(path: &str) -> PathBuf {
     let expanded = if path == "~" {
         home()
