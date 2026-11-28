@@ -167,18 +167,10 @@ fn signature() -> Result<Signature<'static>> {
     let config = git2::Config::open_default().ok();
     let get = |key: &str| config.as_ref().and_then(|c| c.get_string(key).ok());
     let user = std::env::var("USER").unwrap_or_default();
-    let email = get("user.email").unwrap_or_else(|| format!("{user}@{}", hostname()));
+    let email = get("user.email")
+        .unwrap_or_else(|| format!("{user}@{}", gethostname::gethostname().to_string_lossy()));
     let name = get("user.name").unwrap_or(user);
     Ok(Signature::now(&name, &email)?)
-}
-
-fn hostname() -> String {
-    std::process::Command::new("hostname")
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default()
 }
 
 pub enum Storage {

@@ -307,95 +307,6 @@ fn completion_regex(key: &str, icase: bool) -> Regex {
     Regex::new(&pattern).unwrap()
 }
 
-#[allow(clippy::needless_range_loop)]
-fn jaro(a: &str, b: &str) -> f64 {
-    let (mut s1, mut s2): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    if s1.len() > s2.len() {
-        std::mem::swap(&mut s1, &mut s2);
-    }
-    let (len1, len2) = (s1.len(), s2.len());
-    let range = if len2 > 3 { len2 / 2 - 1 } else { 0 };
-    let mut flags1 = vec![false; len1];
-    let mut flags2 = vec![false; len2 + range + 1];
-    let mut m = 0.0;
-    for i in 0..len1 {
-        let start = i.saturating_sub(range);
-        for j in start..=i + range {
-            if !flags2[j] && s2.get(j) == Some(&s1[i]) {
-                flags2[j] = true;
-                flags1[i] = true;
-                m += 1.0;
-                break;
-            }
-        }
-    }
-    let mut t = 0.0;
-    let mut k = 0;
-    for i in 0..len1 {
-        if flags1[i] {
-            let mut index = k;
-            let mut j = k;
-            while j < len2 {
-                index = j;
-                if flags2[j] {
-                    k = j + 1;
-                    break;
-                }
-                j += 1;
-            }
-            if s2.get(index) != Some(&s1[i]) {
-                t += 1.0;
-            }
-        }
-    }
-    let t = (t / 2.0_f64).floor();
-    if m == 0.0 {
-        0.0
-    } else {
-        (m / len1 as f64 + m / len2 as f64 + (m - t) / m) / 3.0
-    }
-}
-
-fn jaro_winkler(a: &str, b: &str) -> f64 {
-    let d = jaro(a, b);
-    if d <= 0.7 {
-        return d;
-    }
-    let b: Vec<char> = b.chars().collect();
-    let mut prefix = 0;
-    for c in a.chars() {
-        if b.get(prefix) == Some(&c) && prefix < 4 {
-            prefix += 1;
-        } else {
-            break;
-        }
-    }
-    d + prefix as f64 * 0.1 * (1.0 - d)
-}
-
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    if a.is_empty() {
-        return b.len();
-    }
-    if b.is_empty() {
-        return a.len();
-    }
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut prev = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let cost = if ca == cb { 0 } else { 1 };
-            let next = (row[j + 1] + 1).min(row[j] + 1).min(prev + cost);
-            prev = row[j + 1];
-            row[j + 1] = next;
-        }
-    }
-    row[b.len()]
-}
-
 /// A port of `DidYouMean::SpellChecker#correct`.
 fn did_you_mean<'d>(input: &str, dictionary: &[&'d str]) -> Vec<&'d str> {
     let normalize = |s: &str| s.to_lowercase().replace('@', "");
@@ -405,19 +316,19 @@ fn did_you_mean<'d>(input: &str, dictionary: &[&'d str]) -> Vec<&'d str> {
     let mut words: Vec<&str> = dictionary
         .iter()
         .copied()
-        .filter(|w| jaro_winkler(&normalize(w), &input_n) >= threshold)
+        .filter(|w| strsim::jaro_winkler(&normalize(w), &input_n) >= threshold)
         .filter(|w| *w != input)
         .collect();
     words.sort_by(|a, b| {
-        jaro_winkler(b, &input_n)
-            .partial_cmp(&jaro_winkler(a, &input_n))
+        strsim::jaro_winkler(b, &input_n)
+            .partial_cmp(&strsim::jaro_winkler(a, &input_n))
             .unwrap()
     });
     let max_distance = (input_len as f64 * 0.25).ceil() as usize;
     let corrections: Vec<&str> = words
         .iter()
         .copied()
-        .filter(|w| levenshtein(&normalize(w), &input_n) <= max_distance)
+        .filter(|w| strsim::levenshtein(&normalize(w), &input_n) <= max_distance)
         .collect();
     if !corrections.is_empty() {
         return corrections;
@@ -426,7 +337,7 @@ fn did_you_mean<'d>(input: &str, dictionary: &[&'d str]) -> Vec<&'d str> {
         .into_iter()
         .filter(|w| {
             let w = normalize(w);
-            levenshtein(&w, &input_n) < input_len.min(w.chars().count())
+            strsim::levenshtein(&w, &input_n) < input_len.min(w.chars().count())
         })
         .take(1)
         .collect()
