@@ -1,6 +1,6 @@
 [package]
 name = "ppl-cli"
-version = "6.0.0"
+version = "6.1.0"
 edition = "2021"
 rust-version = "1.98"
 description = "Command-line address book"
