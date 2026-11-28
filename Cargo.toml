@@ -5,7 +5,7 @@ edition = "2021"
 description = "Command-line address book"
 license = "MIT"
 repository = "https://github.com/henrycatalinismith/ppl"
-homepage = "https://henry.catalinismith.com/ppl/"
+homepage = "https://henry.catalinismith.se/ppl/"
 readme = "readme.md"
 include = ["src/**/*.rs", "completions/*", "Cargo.toml", "Cargo.lock", "license", "readme.md"]
 

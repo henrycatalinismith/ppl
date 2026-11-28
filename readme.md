@@ -24,6 +24,13 @@ like "people". You might be interested in ppl if:
 $ cargo install ppl-cli
 ```
 
+Or with Homebrew:
+
+```bash
+$ brew tap henrycatalinismith/ppl https://github.com/henrycatalinismith/ppl
+$ brew install henrycatalinismith/ppl/ppl
+```
+
 Usage
 -----
 

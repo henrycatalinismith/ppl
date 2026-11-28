@@ -5,7 +5,7 @@ layout: tip
 categories: [tips]
 permalink: /documentation/tips/sync-alias
 author_name: henrycatalinismith
-author_url: http://henry.catalinismith.com/
+author_url: https://henry.catalinismith.se/
 ---
 
 If your ppl address book is cloned on multiple computers, you're probably

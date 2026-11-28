@@ -33,3 +33,20 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./docs
           enable_jekyll: true
+
+  formula:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: brew install
+        run: |
+          brew tap-new --no-git henrycatalinismith/ci
+          cp Formula/ppl.rb "$(brew --repository henrycatalinismith/ci)/Formula/"
+          brew install --build-from-source henrycatalinismith/ci/ppl
+
+      - name: brew test
+        run: brew test henrycatalinismith/ci/ppl
+
+      - name: brew audit
+        run: brew audit --strict henrycatalinismith/ci/ppl

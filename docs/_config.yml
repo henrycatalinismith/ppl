@@ -1,6 +1,6 @@
 source: .
 destination: _site
 exclude: [.git, Gemfile, Gemfile.lock, .gitignore, README.md, Rakefile]
-url: "https://henry.catalinismith.com/ppl"
+url: "https://henry.catalinismith.se/ppl"
 permalink: "/news/:title"
 baseurl: "/ppl"
