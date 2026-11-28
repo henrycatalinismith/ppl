@@ -22,7 +22,6 @@ mod url;
 mod version;
 
 use std::cell::OnceCell;
-use std::collections::HashMap;
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::process;
@@ -30,11 +29,11 @@ use std::process;
 use chrono::{Local, NaiveDate};
 
 use crate::config::Configuration;
+use crate::config::Section;
 use crate::dates;
 use crate::entity::{AddressBook, Contact, EmailAddress, Name, PhoneNumber, PostalAddress};
 use crate::error::{Error, Result};
 use crate::format::{self, Colors};
-use crate::ini::Value;
 use clap::{ArgMatches, Args};
 
 use crate::opts::{self, preferred, Augment, Outcome};
@@ -133,27 +132,21 @@ enum Route {
     Alias(String),
 }
 
-fn route(argument: Option<&str>, aliases: &HashMap<String, Value>) -> Result<Route> {
+fn route(argument: Option<&str>, aliases: &Section) -> Route {
     if let Some(arg) = argument {
         if let Some(c) = find_command(arg) {
-            return Ok(Route::Command(c));
+            return Route::Command(c);
         }
         if let Some(target) = aliases.get(arg) {
-            let Value::Str(target) = target else {
-                return Err(Error::Other(format!(
-                    "undefined method 'match' for {}",
-                    target.ruby_description()
-                )));
-            };
             if let Some(command) = target.strip_prefix('!') {
-                return Ok(Route::Alias(command.to_string()));
+                return Route::Alias(command.to_string());
             }
             if let Some(c) = find_command(target) {
-                return Ok(Route::Command(c));
+                return Route::Command(c);
             }
         }
     }
-    Ok(Route::Command(find_command("help").unwrap()))
+    Route::Command(find_command("help").unwrap())
 }
 
 /// Writes to stdout and stderr like Ruby's `puts`, minus carriage returns.
@@ -196,7 +189,7 @@ impl App {
 
     fn storage(&self) -> Result<&Storage> {
         if self.storage.get().is_none() {
-            let path = self.config.address_book_path().map_err(Error::Other)?;
+            let path = self.config.address_book_path();
             let storage = Storage::open(path)?;
             let _ = self.storage.set(storage);
         }
@@ -216,11 +209,7 @@ impl App {
         };
         let aliases = self.config.aliases();
 
-        let routed = match route(first.as_deref(), &aliases) {
-            Ok(r) => r,
-            Err(e) => return self.report(Err(e), ""),
-        };
-        let (name, banner, augment) = match routed {
+        let (name, banner, augment) = match route(first.as_deref(), &aliases) {
             Route::Alias(command) => return self.report(self.external(&command, args), ""),
             Route::Command(Command {
                 kind: Kind::External(command),
@@ -308,24 +297,18 @@ mod tests {
 
     #[test]
     fn routes_aliases() {
-        let mut aliases = HashMap::new();
-        aliases.insert("l".to_string(), Value::Str("ls".into()));
-        aliases.insert("log".to_string(), Value::Str("!git log".into()));
-        aliases.insert("bad".to_string(), Value::Str("nope".into()));
-        aliases.insert("num".to_string(), Value::Integer("1".into()));
+        let mut aliases = Section::new();
+        aliases.insert("l".to_string(), "ls".to_string());
+        aliases.insert("log".to_string(), "!git log".to_string());
+        aliases.insert("bad".to_string(), "nope".to_string());
         let name = |a: Option<&str>| match route(a, &aliases) {
-            Ok(Route::Command(c)) => c.name.to_string(),
-            Ok(Route::Alias(cmd)) => format!("!{cmd}"),
-            Err(e) => e.to_string(),
+            Route::Command(c) => c.name.to_string(),
+            Route::Alias(cmd) => format!("!{cmd}"),
         };
         assert_eq!(name(Some("ls")), "ls");
         assert_eq!(name(Some("l")), "ls");
         assert_eq!(name(Some("log")), "!git log");
         assert_eq!(name(Some("bad")), "help");
         assert_eq!(name(None), "help");
-        assert_eq!(
-            name(Some("num")),
-            "ppl: undefined method 'match' for an instance of Integer"
-        );
     }
 }
