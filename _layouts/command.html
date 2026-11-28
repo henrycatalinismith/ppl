@@ -70,6 +70,9 @@
       <li{%if page.command == "rm"%} class="active"{% endif %}>
         <a href="{{ "/documentation/commands/rm" | relative_url }}">rm</a>
       </li>
+      <li{%if page.command == "role"%} class="active"{% endif %}>
+        <a href="{{ "/documentation/commands/role" | relative_url }}">role</a>
+      </li>
       <li{%if page.command == "scrape"%} class="active"{% endif %}>
         <a href="{{ "/documentation/commands/scrape" | relative_url }}">scrape</a>
       </li>
@@ -78,6 +81,9 @@
       </li>
       <li{%if page.command == "show"%} class="active"{% endif %}>
         <a href="{{ "/documentation/commands/show" | relative_url }}">show</a>
+      </li>
+      <li{%if page.command == "title"%} class="active"{% endif %}>
+        <a href="{{ "/documentation/commands/title" | relative_url }}">title</a>
       </li>
       <li{%if page.command == "url"%} class="active"{% endif %}>
         <a href="{{ "/documentation/commands/url" | relative_url }}">url</a>
