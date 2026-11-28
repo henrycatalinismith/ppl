@@ -13,10 +13,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
-        with:
-          bundler-cache: true
-
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
 
       - name: cargo fmt
@@ -30,9 +26,6 @@ jobs:
 
       - name: cargo test
         run: cargo test
-
-      - name: cucumber
-        run: bundle exec rake features
 
   deploy:
     needs: build

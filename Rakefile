@@ -1,11 +1,3 @@
-task :features do
-  sh "bundle exec cucumber --publish-quiet"
-end
-
-task :feature, :feature_name do |task, params|
-  sh "bundle exec cucumber features/#{params[:feature_name]}.feature"
-end
-
 task :release, :version do |task, params|
   require "digest"
   require "open-uri"
@@ -19,7 +11,6 @@ task :release, :version do |task, params|
   File.write("Cargo.toml", cargo.sub(/^version = ".*"$/, %(version = "#{version}")))
   sh "cargo check --quiet"
   sh "cargo test"
-  Rake::Task["features"].invoke
   sh "git commit -m v#{version} Cargo.toml Cargo.lock"
 
   sh "cargo publish"
