@@ -1074,6 +1074,7 @@ version = "5.0.0"
 dependencies = [
  "base64",
  "chrono",
+ "clap",
  "cucumber",
  "futures",
  "gethostname",
@@ -1083,7 +1084,6 @@ dependencies = [
  "rust-ini",
  "rustyline",
  "sha1",
- "strsim",
  "tempfile",
 ]
 

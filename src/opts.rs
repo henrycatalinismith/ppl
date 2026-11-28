@@ -1,10 +1,10 @@
-//! Emulates the behaviour of Ruby's OptionParser that ppl's users can see:
-//! the usage summaries, permuted arguments, abbreviated long options, short
-//! options completing to long ones, and the error messages.
+//! Command-line option parsing for ppl's builtin commands, backed by clap.
 
 use std::collections::HashMap;
 
-use regex::Regex;
+use clap::error::{ContextKind, ContextValue, ErrorKind};
+use clap::parser::ValueSource;
+use clap::{Arg, ArgAction, Command};
 
 use crate::error::Error;
 
@@ -104,13 +104,7 @@ pub enum Outcome {
 const SUMMARY_WIDTH: usize = 32;
 const SUMMARY_INDENT: &str = "    ";
 
-enum Found<'a> {
-    Switch(&'a Switch),
-    Help,
-    Version,
-}
-
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     pub fn help(&self) -> String {
         let mut out = format!("{}\n", self.banner);
         for s in self.switches {
@@ -140,207 +134,96 @@ impl<'a> Parser<'a> {
         out
     }
 
-    /// The candidates OptionParser's `DidYouMean` integration suggests.
-    fn suggestions(&self, input: &str) -> String {
-        let dictionary: Vec<&str> = self
-            .switches
-            .iter()
-            .map(|s| s.long)
-            .chain(OFFICIOUS)
-            .collect();
-        let corrections = did_you_mean(input, &dictionary);
-        let ordered: Vec<&str> = dictionary
-            .iter()
-            .copied()
-            .filter(|d| corrections.contains(d))
-            .collect();
-        if ordered.is_empty() {
-            String::new()
-        } else {
-            format!("\nDid you mean?  {}", ordered.join("\n               "))
-        }
-    }
-
-    fn complete_long(&self, arg: &str, opt: &str, icase: bool) -> Result<Found<'a>, Error> {
-        if let Some(s) = self.switches.iter().find(|s| s.long == opt) {
-            return Ok(Found::Switch(s));
-        }
-        match opt {
-            "help" => return Ok(Found::Help),
-            "version" => return Ok(Found::Version),
-            _ => {}
-        }
-
-        let pattern = completion_regex(opt, icase);
-        let switches: Vec<(&str, Found<'a>)> = self
-            .switches
-            .iter()
-            .map(|s| (s.long, Found::Switch(s)))
-            .collect();
-        let officious = vec![("help", Found::Help), ("version", Found::Version)];
-        for list in [switches, officious] {
-            let mut candidates: Vec<(&str, Found<'a>)> = list
-                .into_iter()
-                .filter(|(k, _)| pattern.is_match(k))
-                .collect();
-            candidates.sort_by_key(|(k, _)| k.len());
-            let mut candidates = candidates.into_iter();
-            let Some((mut canon_name, mut canon)) = candidates.next() else {
-                continue;
-            };
-            for (name, found) in candidates {
-                if canon_name.starts_with(name) {
-                    canon_name = name;
-                    canon = found;
-                } else if !name.starts_with(canon_name) {
-                    return Err(Error::Other(format!(
-                        "ambiguous option: {arg}{}",
-                        self.suggestions(opt)
-                    )));
-                }
+    fn command(&self) -> Command {
+        let mut command = Command::new("ppl")
+            .no_binary_name(true)
+            .disable_help_flag(true)
+            .disable_version_flag(true)
+            .infer_long_args(true)
+            .arg(
+                Arg::new("@help")
+                    .short('h')
+                    .long("help")
+                    .action(ArgAction::SetTrue),
+            )
+            .arg(
+                Arg::new("@rest")
+                    .action(ArgAction::Append)
+                    .num_args(0..)
+                    .allow_hyphen_values(false),
+            );
+        for s in self.switches {
+            let mut a = Arg::new(s.long).long(s.long);
+            if let Some(c) = s.short.filter(|_| s.show_short) {
+                a = a.short(c);
             }
-            return Ok(canon);
+            a = match s.arg {
+                Some(name) => a.value_name(name).action(ArgAction::Set),
+                None => a.action(ArgAction::SetTrue),
+            };
+            command = command.arg(a);
         }
-        Err(Error::Usage(format!(
-            "invalid option: {arg}{}",
-            self.suggestions(opt)
-        )))
+        command
     }
 
     pub fn parse(&self, args: Vec<String>) -> Result<Outcome, Error> {
-        let mut options = Options::default();
-        let mut rest: Vec<String> = Vec::new();
-        let mut args = args.into_iter();
-
-        while let Some(a) = args.next() {
+        let mut literal = false;
+        let args = args.into_iter().map(|a| {
             if a == "--" {
-                rest.extend(args.by_ref());
-                break;
+                literal = true;
             }
-            if let Some(long) = a.strip_prefix("--") {
-                let (name, inline) = match long.split_once('=') {
-                    Some((n, v)) => (n, Some(v.to_string())),
-                    None => (long, None),
-                };
-                let name = name.replace('_', "-");
-                let s = match self.complete_long(&a, &name, true)? {
-                    Found::Help => return Ok(Outcome::Help(self.help())),
-                    Found::Version => return Err(Error::Other("version unknown".into())),
-                    Found::Switch(s) => s,
-                };
-                match s.arg {
-                    None if inline.is_some() => {
-                        return Err(Error::Other(format!("needless argument: {a}")));
-                    }
-                    None => {
-                        options.0.insert(s.key, OptValue::Flag(s.flag));
-                    }
-                    Some(_) => {
-                        let Some(value) = inline.or_else(|| args.next()) else {
-                            return Err(Error::Usage(format!("missing argument: {a}")));
-                        };
-                        options.0.insert(s.key, OptValue::Str(value));
-                    }
-                }
-            } else if a.len() > 1 && a.starts_with('-') {
-                let mut chars: Vec<char> = a[1..].chars().collect();
-                while !chars.is_empty() {
-                    let current: String =
-                        std::iter::once('-').chain(chars.iter().copied()).collect();
-                    let c = chars.remove(0);
-                    let exact = self.switches.iter().rev().find(|s| s.short == Some(c));
-                    let found = match exact {
-                        Some(s) => Found::Switch(s),
-                        None => self.complete_long(&current, &c.to_string(), false)?,
-                    };
-                    let s = match found {
-                        Found::Help => return Ok(Outcome::Help(self.help())),
-                        Found::Version => return Err(Error::Other("version unknown".into())),
-                        Found::Switch(s) => s,
-                    };
-                    if s.arg.is_some() {
-                        let value = if chars.is_empty() {
-                            match args.next() {
-                                Some(v) => v,
-                                None => {
-                                    return Err(Error::Usage(format!(
-                                        "missing argument: {current}"
-                                    )))
-                                }
-                            }
-                        } else {
-                            chars.drain(..).collect()
-                        };
-                        options.0.insert(s.key, OptValue::Str(value));
-                    } else {
-                        options.0.insert(s.key, OptValue::Flag(s.flag));
-                    }
-                }
-            } else {
-                rest.push(a);
+            match a.strip_prefix("--").filter(|_| !literal) {
+                Some(long) => match long.split_once('=') {
+                    Some((n, v)) => format!("--{}={v}", n.replace('_', "-")),
+                    None => format!("--{}", long.replace('_', "-")),
+                },
+                None => a,
             }
+        });
+        let matches = self.command().try_get_matches_from(args).map_err(convert)?;
+        if matches.get_flag("@help") {
+            return Ok(Outcome::Help(self.help()));
         }
 
+        // Several switches may share a key, so the one given last wins.
+        let mut given: Vec<(usize, &'static str, OptValue)> = Vec::new();
+        for s in self.switches {
+            let id = s.long;
+            if matches.value_source(id) != Some(ValueSource::CommandLine) {
+                continue;
+            }
+            let index = matches.index_of(id).unwrap_or(0);
+            let value = match s.arg {
+                Some(_) => OptValue::Str(matches.get_one::<String>(id).unwrap().clone()),
+                None => OptValue::Flag(s.flag),
+            };
+            given.push((index, s.key, value));
+        }
+        given.sort_by_key(|(index, ..)| *index);
+        let mut options = Options::default();
+        for (_, key, value) in given {
+            options.0.insert(key, value);
+        }
+        let rest = matches
+            .get_many::<String>("@rest")
+            .map(|v| v.cloned().collect())
+            .unwrap_or_default();
         Ok(Outcome::Parsed(rest, options))
     }
 }
 
-const OFFICIOUS: [&str; 4] = ["help", "*-completion-bash", "*-completion-zsh", "version"];
-
-/// OptionParser's `Completion.regexp`: every word of the key may be
-/// abbreviated, so `no-pref` matches `not-preferred`.
-fn completion_regex(key: &str, icase: bool) -> Regex {
-    let quoted = regex::escape(key);
-    let mut pattern = String::from(if icase { "(?i)^" } else { "^" });
-    let mut in_word = false;
-    for c in quoted.chars() {
-        let word = c.is_ascii_alphanumeric() || c == '_';
-        if in_word && !word {
-            pattern.push_str("[0-9A-Za-z_]*");
-        }
-        pattern.push(c);
-        in_word = word;
+fn convert(e: clap::Error) -> Error {
+    let arg = match e.get(ContextKind::InvalidArg) {
+        Some(ContextValue::String(s)) => s.split_whitespace().next().unwrap_or(s).to_string(),
+        _ => String::new(),
+    };
+    match e.kind() {
+        ErrorKind::UnknownArgument => Error::Usage(format!("invalid option: {arg}")),
+        ErrorKind::InvalidValue if arg.is_empty() => Error::Other(e.to_string()),
+        ErrorKind::InvalidValue => Error::Usage(format!("missing argument: {arg}")),
+        ErrorKind::TooManyValues => Error::Other(format!("needless argument: {arg}")),
+        _ => Error::Other(e.to_string().trim_end().to_string()),
     }
-    if in_word {
-        pattern.push_str("[0-9A-Za-z_]*");
-    }
-    Regex::new(&pattern).unwrap()
-}
-
-/// A port of `DidYouMean::SpellChecker#correct`.
-fn did_you_mean<'d>(input: &str, dictionary: &[&'d str]) -> Vec<&'d str> {
-    let normalize = |s: &str| s.to_lowercase().replace('@', "");
-    let input_n = normalize(input);
-    let input_len = input_n.chars().count();
-    let threshold = if input_len > 3 { 0.834 } else { 0.77 };
-    let mut words: Vec<&str> = dictionary
-        .iter()
-        .copied()
-        .filter(|w| strsim::jaro_winkler(&normalize(w), &input_n) >= threshold)
-        .filter(|w| *w != input)
-        .collect();
-    words.sort_by(|a, b| {
-        strsim::jaro_winkler(b, &input_n)
-            .partial_cmp(&strsim::jaro_winkler(a, &input_n))
-            .unwrap()
-    });
-    let max_distance = (input_len as f64 * 0.25).ceil() as usize;
-    let corrections: Vec<&str> = words
-        .iter()
-        .copied()
-        .filter(|w| strsim::levenshtein(&normalize(w), &input_n) <= max_distance)
-        .collect();
-    if !corrections.is_empty() {
-        return corrections;
-    }
-    words
-        .into_iter()
-        .filter(|w| {
-            let w = normalize(w);
-            strsim::levenshtein(&w, &input_n) < input_len.min(w.chars().count())
-        })
-        .take(1)
-        .collect()
 }
 
 #[cfg(test)]
@@ -409,12 +292,9 @@ mod tests {
     }
 
     #[test]
-    fn short_options_complete_to_long_ones() {
-        let Ok(Outcome::Parsed(_, opts)) = parse(&["-f", "%a"]) else {
-            panic!()
-        };
-        assert_eq!(opts.str("format"), Some("%a"));
+    fn help() {
         assert!(matches!(parse(&["-h"]), Ok(Outcome::Help(_))));
+        assert!(matches!(parse(&["--he"]), Ok(Outcome::Help(_))));
     }
 
     #[test]
@@ -425,11 +305,8 @@ mod tests {
         assert_eq!(m, "invalid option: --bogus");
         assert_eq!(
             parse(&["--delete=x"]).err(),
-            Some(Error::Other("needless argument: --delete=x".into()))
+            Some(Error::Other("needless argument: --delete".into()))
         );
-        assert_eq!(
-            parse(&["--version"]).err(),
-            Some(Error::Other("version unknown".into()))
-        );
+        assert!(matches!(parse(&["--version"]), Err(Error::Usage(_))));
     }
 }
