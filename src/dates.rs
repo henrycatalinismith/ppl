@@ -3,6 +3,8 @@
 use std::sync::LazyLock;
 
 use chrono::{Datelike, NaiveDate};
+
+use crate::entity::Birthday;
 use regex::Regex;
 
 static YMD: LazyLock<Regex> = LazyLock::new(|| {
@@ -55,19 +57,19 @@ fn abbreviates(token: &str, names: &[&str]) -> Option<usize> {
     names.iter().position(|n| n.starts_with(token))
 }
 
-pub fn parse(input: &str, today: NaiveDate) -> Option<NaiveDate> {
+pub fn parse(input: &str) -> Option<Birthday> {
     let s = input.trim().to_lowercase();
     let num = |c: &regex::Captures, i: usize| c[i].parse::<u32>().ok();
 
     if let Some(c) = YMD.captures(&s).or_else(|| COMPACT.captures(&s)) {
-        return NaiveDate::from_ymd_opt(num(&c, 1)? as i32, num(&c, 2)?, num(&c, 3)?);
+        return Birthday::new(Some(num(&c, 1)? as i32), num(&c, 2)?, num(&c, 3)?);
     }
     if let Some(c) = DMY.captures(&s) {
-        return NaiveDate::from_ymd_opt(num(&c, 3)? as i32, num(&c, 2)?, num(&c, 1)?);
+        return Birthday::new(Some(num(&c, 3)? as i32), num(&c, 2)?, num(&c, 1)?);
     }
     if let Some(c) = SHORT_YMD.captures(&s) {
         let y = two_digit_year(num(&c, 1)? as i32);
-        return NaiveDate::from_ymd_opt(y, num(&c, 2)?, num(&c, 3)?);
+        return Birthday::new(Some(y), num(&c, 2)?, num(&c, 3)?);
     }
 
     let mut month = None;
@@ -115,14 +117,14 @@ pub fn parse(input: &str, today: NaiveDate) -> Option<NaiveDate> {
         (None, Some(_)) => 1,
         (None, None) => return None,
     };
-    NaiveDate::from_ymd_opt(year.unwrap_or(today.year()), month, day)
+    Birthday::new(year, month, day)
 }
 
-/// The next anniversary of `date` on or after `today`. Leap-day birthdays
-/// fall on 28 February in common years.
-pub fn next_anniversary(date: NaiveDate, today: NaiveDate) -> NaiveDate {
+/// The next anniversary of `birthday` on or after `today`. Leap-day
+/// birthdays fall on 28 February in common years.
+pub fn next_anniversary(birthday: Birthday, today: NaiveDate) -> NaiveDate {
     let on = |year: i32| {
-        NaiveDate::from_ymd_opt(year, date.month(), date.day())
+        NaiveDate::from_ymd_opt(year, birthday.month, birthday.day)
             .or_else(|| NaiveDate::from_ymd_opt(year, 2, 28))
             .unwrap()
     };
@@ -141,20 +143,24 @@ mod tests {
     #[test]
     fn finds_next_anniversary() {
         let d = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        let b = |y, m, d| Birthday::from_date(NaiveDate::from_ymd_opt(y, m, d).unwrap());
         let today = d(2026, 11, 28);
-        assert_eq!(next_anniversary(d(1980, 11, 28), today), d(2026, 11, 28));
-        assert_eq!(next_anniversary(d(1980, 12, 2), today), d(2026, 12, 2));
-        assert_eq!(next_anniversary(d(1980, 1, 5), today), d(2027, 1, 5));
-        assert_eq!(next_anniversary(d(1980, 2, 29), today), d(2027, 2, 28));
+        assert_eq!(next_anniversary(b(1980, 11, 28), today), d(2026, 11, 28));
+        assert_eq!(next_anniversary(b(1980, 12, 2), today), d(2026, 12, 2));
+        assert_eq!(next_anniversary(b(1980, 1, 5), today), d(2027, 1, 5));
+        assert_eq!(next_anniversary(b(1980, 2, 29), today), d(2027, 2, 28));
         assert_eq!(
-            next_anniversary(d(1980, 2, 29), d(2027, 3, 1)),
+            next_anniversary(Birthday::new(None, 3, 1).unwrap(), today),
+            d(2027, 3, 1)
+        );
+        assert_eq!(
+            next_anniversary(b(1980, 2, 29), d(2027, 3, 1)),
             d(2028, 2, 29)
         );
     }
 
     #[test]
     fn parses_common_formats() {
-        let today = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();
         let cases = [
             ("1980-02-03", Some("1980-02-03")),
             ("19800203", Some("1980-02-03")),
@@ -164,7 +170,8 @@ mod tests {
             ("Feb 3 1980", Some("1980-02-03")),
             ("February 3, 1980", Some("1980-02-03")),
             ("3rd February 1980", Some("1980-02-03")),
-            ("2 March", Some("2026-03-02")),
+            ("2 March", Some("--03-02")),
+            ("29 Feb", Some("--02-29")),
             ("1980.02.03", Some("1980-02-03")),
             ("03.02.1980", Some("1980-02-03")),
             ("Sat, 3 Feb 1980", Some("1980-02-03")),
@@ -182,7 +189,7 @@ mod tests {
             ("3", None),
         ];
         for (input, expected) in cases {
-            let got = parse(input, today).map(|d| d.to_string());
+            let got = parse(input).map(|d| d.to_string());
             assert_eq!(got.as_deref(), expected, "{input}");
         }
     }

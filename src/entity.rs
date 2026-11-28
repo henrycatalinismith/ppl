@@ -26,10 +26,47 @@ impl Name {
     }
 }
 
+/// A birthday, which may be missing its year.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Birthday {
+    pub year: Option<i32>,
+    pub month: u32,
+    pub day: u32,
+}
+
+impl Birthday {
+    /// Validates the date, using a leap year to check yearless dates so that
+    /// 29 February is allowed.
+    pub fn new(year: Option<i32>, month: u32, day: u32) -> Option<Birthday> {
+        NaiveDate::from_ymd_opt(year.unwrap_or(2000), month, day)?;
+        Some(Birthday { year, month, day })
+    }
+
+    #[cfg(test)]
+    pub fn from_date(d: NaiveDate) -> Birthday {
+        Birthday {
+            year: Some(d.year()),
+            month: d.month(),
+            day: d.day(),
+        }
+    }
+}
+
+impl std::fmt::Display for Birthday {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.year {
+            Some(y) => write!(f, "{y:04}-{:02}-{:02}", self.month, self.day),
+            None => write!(f, "--{:02}-{:02}", self.month, self.day),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EmailAddress {
     pub address: String,
     pub preferred: bool,
+    /// vCard 4.0 TYPE values, such as `home` or `work`.
+    pub types: Vec<String>,
 }
 
 impl EmailAddress {
@@ -37,6 +74,7 @@ impl EmailAddress {
         EmailAddress {
             address: address.to_string(),
             preferred: false,
+            types: Vec::new(),
         }
     }
 }
@@ -44,7 +82,8 @@ impl EmailAddress {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PhoneNumber {
     pub number: String,
-    pub kind: Option<String>,
+    /// vCard 4.0 TYPE values, such as `cell` or `voice`.
+    pub types: Vec<String>,
     pub preferred: bool,
 }
 
@@ -66,7 +105,7 @@ pub struct Contact {
     pub name: Name,
     pub nicknames: Vec<String>,
     pub email_addresses: Vec<EmailAddress>,
-    pub birthday: Option<NaiveDate>,
+    pub birthday: Option<Birthday>,
     pub phone_numbers: Vec<PhoneNumber>,
     pub organizations: Vec<String>,
     pub titles: Vec<String>,
@@ -81,9 +120,9 @@ pub struct Contact {
 impl Contact {
     pub fn age(&self, on: NaiveDate) -> Option<i32> {
         let b = self.birthday?;
-        let had_birthday =
-            on.month() > b.month() || (on.month() == b.month() && on.day() >= b.day());
-        Some(on.year() - b.year() - if had_birthday { 0 } else { 1 })
+        let year = b.year?;
+        let had_birthday = on.month() > b.month || (on.month() == b.month && on.day() >= b.day);
+        Some(on.year() - year - if had_birthday { 0 } else { 1 })
     }
 
     pub fn preferred_email_address(&self) -> Option<&EmailAddress> {
@@ -117,13 +156,28 @@ mod tests {
     #[test]
     fn age_before_and_after_birthday() {
         let c = Contact {
-            birthday: Some(date(1980, 6, 15)),
+            birthday: Some(Birthday::from_date(date(1980, 6, 15))),
             ..Contact::default()
         };
         assert_eq!(c.age(date(2020, 6, 14)), Some(39));
         assert_eq!(c.age(date(2020, 6, 15)), Some(40));
         assert_eq!(c.age(date(2020, 7, 1)), Some(40));
         assert_eq!(Contact::default().age(date(2020, 1, 1)), None);
+        let yearless = Contact {
+            birthday: Birthday::new(None, 6, 15),
+            ..Contact::default()
+        };
+        assert_eq!(yearless.age(date(2020, 7, 1)), None);
+    }
+
+    #[test]
+    fn birthday_validation_and_display() {
+        assert_eq!(Birthday::new(None, 2, 29).unwrap().to_string(), "--02-29");
+        assert_eq!(Birthday::new(Some(1981), 2, 29), None);
+        assert_eq!(
+            Birthday::new(Some(1980), 2, 3).unwrap().to_string(),
+            "1980-02-03"
+        );
     }
 
     #[test]

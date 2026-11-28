@@ -30,10 +30,13 @@ any of these formats:
 * `3/2/1980`, `3-2-1980` or `03.02.1980` (day first)
 * `80-02-03` (two-digit year)
 * `3 Feb 1980`, `Feb 3 1980`, `February 3, 1980` or `3rd February 1980`
-* `2 March` (the current year is assumed)
+* `2 March` (stored without a year)
 * `Feb 1980` (the first of the month is assumed)
 
 Month and weekday names may be abbreviated to three or more letters.
+
+Birthdays without a year are shown as `--MM-DD`, such as `--03-02`, and
+those contacts have no [age](/documentation/commands/age).
 
 ### Examples
 

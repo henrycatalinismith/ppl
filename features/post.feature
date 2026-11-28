@@ -22,3 +22,9 @@ Feature: ppl post
     And bob should have 2 postal addresses
     And "work" should be the preferred postal address
 
+
+  Scenario: Reject address IDs that vCard 4.0 can't store
+    Given I am in the same address book as before
+    And I run "ppl post bob holiday --street '1 Beach Road' 2> /dev/null"
+    Then it should fail
+    And bob should have 2 postal addresses

@@ -16,7 +16,7 @@ ppl phone - List, show or change phone numbers
     ppl phone <contact> <phone-number>
     ppl phone <contact> <phone-number>
         -d, --delete         delete phone number
-        -t, --type <type>    set the number's type
+        -t, --type <types>   set the number's types
         -p, --preferred      mark as preferred
         -P, --not-preferred  mark as not preferred
 
@@ -33,8 +33,14 @@ to the contact's phone numbers.
 It the `--delete` or `-d` flag is set, then the given `<phone-number>` is
 deleted from the specified `<contact>`.
 
-Use the `--type <type>` option to assign a type to the phone number. You can use
-this option both when adding a new number or to amend an existing number.
+Use the `--type <types>` option to assign types to the phone number, separated
+by commas. You can use this option both when adding a new number or to amend an
+existing number. vCard 4.0 defines the types `home`, `work`, `text`, `voice`,
+`fax`, `cell`, `video`, `pager`, `textphone` and `main-number`. Any other type
+is stored with an `x-` prefix, so `--type mobile` becomes `x-mobile`.
+
+Spaces are removed from phone numbers. International numbers that start with
+`+` are stored as `tel:` URIs, as vCard 4.0 recommends.
 
 The `--preferred` and `--not-preferred` flags are for marking a given phone
 number as "preferred" or not. Internally, this status is represented with

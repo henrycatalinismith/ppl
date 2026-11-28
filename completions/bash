@@ -233,6 +233,7 @@ __ppl_commands()
   echo "grep"
   echo "init"
   echo "ls"
+  echo "migrate"
   echo "mutt"
   echo "mv"
   echo "name"

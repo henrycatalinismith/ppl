@@ -97,6 +97,7 @@ impl App {
             Some(i) => {
                 update_postal_address(&mut contact.postal_addresses, i, options);
                 if let Some(new_id) = &options.new_id {
+                    require_address_type(new_id)?;
                     if contact.postal_addresses.iter().any(|a| &a.id == new_id) {
                         return Err(Error::Other(format!(
                             "Address '{new_id}' is already in use"
@@ -106,6 +107,7 @@ impl App {
                 }
             }
             None => {
+                require_address_type(address_id)?;
                 contact.postal_addresses.push(PostalAddress {
                     id: address_id.clone(),
                     ..PostalAddress::default()
@@ -116,6 +118,16 @@ impl App {
         }
         storage.save_contact(&contact)?;
         Ok(true)
+    }
+}
+
+fn require_address_type(id: &str) -> Result<()> {
+    if vcard::is_address_type(id) {
+        Ok(())
+    } else {
+        Err(usage(&format!(
+            "Invalid address '{id}': vCard 4.0 only allows 'home' or 'work'"
+        )))
     }
 }
 

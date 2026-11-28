@@ -33,7 +33,13 @@ shown.
 If both a `<contact>` and an `<address>` are specified, an address will be
 created or updated using the options provided.
 
-Use the `-m` or `--move` flag to move an address to a new ID.
+New addresses must be called `home` or `work`, because those are the only
+address types vCard 4.0 allows. Addresses without either type, such as those
+imported from other apps, are given a seven-character ID made from their
+contents.
+
+Use the `-m` or `--move` flag to move an address to a new ID, which must also
+be `home` or `work`.
 
 ### Examples
 

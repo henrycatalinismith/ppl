@@ -28,8 +28,8 @@ impl App {
             }
             (Some(id), Some(date)) => {
                 let mut contact = self.storage()?.require_contact(id)?;
-                let birthday = dates::parse(date, self.today)
-                    .ok_or_else(|| usage(&format!("Invalid date '{date}'")))?;
+                let birthday =
+                    dates::parse(date).ok_or_else(|| usage(&format!("Invalid date '{date}'")))?;
                 contact.birthday = Some(birthday);
                 self.storage()?.save_contact(&contact)?;
                 Ok(true)

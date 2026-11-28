@@ -5,7 +5,7 @@ use git2::{Repository, Signature};
 
 use crate::entity::{AddressBook, Contact};
 use crate::error::{Error, Result};
-use crate::vcard::{self, VcardError};
+use crate::vcard::{self, Migration, VcardError};
 
 pub struct Disk {
     path: PathBuf,
@@ -70,6 +70,36 @@ impl Disk {
     fn delete_contact(&self, contact: &Contact) -> Result<()> {
         fs::remove_file(self.filename(&contact.id))?;
         Ok(())
+    }
+
+    /// Rewrites every card as vCard 4.0, returning the migration of each
+    /// contact whose card changed.
+    fn migrate(&self) -> Result<Vec<(String, Migration)>> {
+        let mut names: Vec<String> = fs::read_dir(&self.path)?
+            .filter_map(|e| e.ok())
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| n.ends_with(".vcf") && !n.starts_with('.'))
+            .collect();
+        names.sort();
+        let mut migrated = Vec::new();
+        for name in names {
+            let id = name[..name.len() - 4].to_string();
+            let bytes = fs::read(self.path.join(&name))?;
+            let migration = vcard::migrate(&bytes).map_err(|e| match e {
+                VcardError::Invalid(m) | VcardError::Other(m) => {
+                    Error::Other(format!("{name}: {m}"))
+                }
+            })?;
+            if migration.encoded.is_some() || !migration.renamed_addresses.is_empty() {
+                migrated.push((id, migration));
+            }
+        }
+        for (id, migration) in &migrated {
+            if let Some(encoded) = &migration.encoded {
+                fs::write(self.filename(id), encoded)?;
+            }
+        }
+        Ok(migrated)
     }
 }
 
@@ -142,6 +172,17 @@ impl Git {
         index.write()?;
         self.commit(&format!("remove_contact({})", contact.id))?;
         self.disk.delete_contact(contact)
+    }
+
+    fn migrate(&self) -> Result<Vec<(String, Migration)>> {
+        let migrated = self.disk.migrate()?;
+        if migrated.iter().any(|(_, m)| m.encoded.is_some()) {
+            for (id, _) in &migrated {
+                self.add(&format!("{id}.vcf"))?;
+            }
+            self.commit("migrate to vCard 4.0")?;
+        }
+        Ok(migrated)
     }
 
     fn add(&self, file: &str) -> Result<()> {
@@ -234,6 +275,13 @@ impl Storage {
             Storage::Git(g) => g.delete_contact(contact),
         }
     }
+
+    pub fn migrate(&self) -> Result<Vec<(String, Migration)>> {
+        match self {
+            Storage::Disk(d) => d.migrate(),
+            Storage::Git(g) => g.migrate(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -277,5 +325,31 @@ mod tests {
             storage.require_contact("bob"),
             Err(Error::ContactNotFound("bob".into()))
         );
+    }
+
+    #[test]
+    fn git_migrate_commits_once() {
+        let dir = tempfile::tempdir().unwrap();
+        Git::create_address_book(dir.path()).unwrap();
+        let storage = Storage::open(dir.path().to_path_buf()).unwrap();
+        for id in ["alice", "bob"] {
+            fs::write(
+                dir.path().join(format!("{id}.vcf")),
+                format!("BEGIN:VCARD\nVERSION:3.0\nN:;{id};;;\nFN:{id}\nEND:VCARD\n"),
+            )
+            .unwrap();
+        }
+        let migrated = storage.migrate().unwrap();
+        assert_eq!(migrated.len(), 2);
+        assert_eq!(storage.require_contact("bob").unwrap().name.full, "bob");
+        let vcf = fs::read_to_string(dir.path().join("bob.vcf")).unwrap();
+        assert!(vcf.contains("VERSION:4.0"), "{vcf}");
+        let Storage::Git(git) = &storage else {
+            unreachable!()
+        };
+        let head = git.repo.head().unwrap().peel_to_commit().unwrap();
+        assert_eq!(head.message().ok(), Some("migrate to vCard 4.0"));
+        assert_eq!(head.parent(0).unwrap().message().ok(), Some("first commit"));
+        assert!(storage.migrate().unwrap().is_empty());
     }
 }

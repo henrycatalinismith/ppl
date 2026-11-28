@@ -7,6 +7,7 @@ mod completion;
 mod email;
 mod init;
 mod ls;
+mod migrate;
 mod mutt;
 mod mv;
 mod name;
@@ -36,6 +37,7 @@ use crate::dates;
 use crate::entity::{AddressBook, Contact, EmailAddress, Name, PhoneNumber, PostalAddress};
 use crate::error::{Error, Result};
 use crate::format::{self, Colors};
+use crate::vcard;
 use clap::error::ErrorKind;
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 
@@ -76,6 +78,8 @@ enum Cmd {
     Init(init::InitOptions),
     /// List all contacts
     Ls(ls::LsOptions),
+    /// Upgrade every contact to vCard 4.0
+    Migrate,
     /// Integration with mutt's query_command
     Mutt(mutt::MuttOptions),
     /// Rename a contact
@@ -273,6 +277,7 @@ impl App {
             Cmd::Grep(p) => self.external("git grep", &p.args),
             Cmd::Init(o) => self.init(&o),
             Cmd::Ls(o) => self.ls(&o),
+            Cmd::Migrate => self.migrate(),
             Cmd::Mutt(o) => self.mutt(&o),
             Cmd::Mv(o) => self.mv(&o),
             Cmd::Name(o) => self.name(&o),

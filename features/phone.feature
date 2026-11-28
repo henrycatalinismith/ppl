@@ -49,3 +49,11 @@ Feature: ppl phone
     Then it should succeed
     And bob should have 0 phone numbers
 
+
+  Scenario: Store international numbers without spaces as tel: URIs
+    Given I am in an address book with a blank contact called bob
+    And I run "ppl phone bob '+46 76 144 29 92' --type cell,voice"
+    Then it should succeed
+    And bob should have 1 phone number
+    And the 1st phone number should be "+46761442992  (cell,voice)"
+    And bob's vcard should include "TEL;VALUE=URI;TYPE=cell,voice:tel:+46761442992"

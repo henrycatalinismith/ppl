@@ -9,7 +9,7 @@ pub(super) struct PhoneOptions {
     /// delete phone number
     #[arg(short, long)]
     delete: bool,
-    /// set the phone number's type
+    /// set the phone number's types, separated by commas
     #[arg(short, long, value_name = "type")]
     r#type: Option<String>,
     /// mark phone number as preferred
@@ -34,6 +34,7 @@ impl App {
                 line(&format::contact_phone_numbers(&contact, &colors));
             }
             (Some(id), Some(number)) => {
+                let number = &vcard::normalize_number(number);
                 let mut contact = storage.require_contact(id)?;
                 if options.delete {
                     contact.phone_numbers.retain(|p| &p.number != number);
@@ -57,7 +58,7 @@ impl App {
                     }
                     for i in targets {
                         if let Some(t) = options.r#type.as_deref() {
-                            contact.phone_numbers[i].kind = Some(t.to_string());
+                            contact.phone_numbers[i].types = vcard::tel_types(t);
                         }
                         match preferred(options.preferred, options.not_preferred) {
                             Some(true) => {

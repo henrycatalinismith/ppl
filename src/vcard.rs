@@ -1,15 +1,14 @@
-//! Maps between ppl's contacts and vCard 3.0, using calcard for the parsing
-//! and writing.
+//! Maps between ppl's contacts and vCard 4.0 (RFC 6350), using calcard for
+//! the parsing and writing. Older vCard versions can still be read.
 
 use calcard_next::common::PartialDateTime;
 use calcard_next::vcard::{
     VCard, VCardEntry, VCardParameter, VCardParameterName, VCardParameterValue, VCardProperty,
-    VCardValue, VCardVersion,
+    VCardValue, VCardValueType, VCardVersion,
 };
-use chrono::{Datelike, Local, NaiveDate};
 use sha1::{Digest, Sha1};
 
-use crate::entity::{Contact, EmailAddress, Name, PhoneNumber, PostalAddress};
+use crate::entity::{Birthday, Contact, EmailAddress, Name, PhoneNumber, PostalAddress};
 
 #[derive(Debug, PartialEq)]
 pub enum VcardError {
@@ -43,6 +42,73 @@ fn types(e: &VCardEntry) -> Vec<String> {
         .filter(|p| p.name == VCardParameterName::Type)
         .map(|p| p.value.clone().into_text().to_lowercase())
         .collect()
+}
+
+/// Types that vCard 3.0 allowed but vCard 4.0 removed.
+const REMOVED_TYPES: [&str; 10] = [
+    "internet", "x400", "msg", "bbs", "modem", "car", "isdn", "pcs", "dom", "intl",
+];
+
+const TEL_TYPES: [&str; 10] = [
+    "home",
+    "work",
+    "text",
+    "voice",
+    "fax",
+    "cell",
+    "video",
+    "pager",
+    "textphone",
+    "main-number",
+];
+
+const EMAIL_TYPES: [&str; 2] = ["home", "work"];
+
+/// Converts TYPE values from any vCard version into ones that vCard 4.0
+/// allows for a property. Removed types are dropped, Apple's `main` becomes
+/// the registered `main-number`, and anything else unknown is kept as an
+/// `x-` extension.
+fn normalize_types(raw: impl IntoIterator<Item = String>, allowed: &[&str]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in raw {
+        let t = t.trim().to_lowercase();
+        let t = match t.as_str() {
+            "" | "pref" => continue,
+            "main" => "main-number".to_string(),
+            t if REMOVED_TYPES.contains(&t) => continue,
+            t if allowed.contains(&t) || t.starts_with("x-") => t.to_string(),
+            t => {
+                let name: String = t
+                    .chars()
+                    .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+                    .collect();
+                format!("x-{}", name.trim_matches('-'))
+            }
+        };
+        if t != "x-" {
+            push_uniq(&mut out, t);
+        }
+    }
+    out
+}
+
+pub fn tel_types(raw: &str) -> Vec<String> {
+    normalize_types(raw.split(',').map(str::to_string), &TEL_TYPES)
+}
+
+/// Phone numbers are stored without whitespace.
+pub fn normalize_number(number: &str) -> String {
+    number.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// Whether a number can be written as a global `tel:` URI (RFC 3966).
+fn is_global_number(number: &str) -> bool {
+    number.strip_prefix('+').is_some_and(|rest| {
+        rest.chars().any(|c| c.is_ascii_digit())
+            && rest
+                .chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')'))
+    })
 }
 
 fn is_pref(e: &VCardEntry) -> bool {
@@ -85,26 +151,25 @@ impl Card {
             .or(pool.first().copied())
     }
 
-    fn birthday(&self) -> Option<NaiveDate> {
+    /// Years before 1900 are treated as unknown, because some apps (such as
+    /// Apple Contacts) use years like 1604 to mean "no year".
+    fn birthday(&self) -> Option<Birthday> {
         let e = self.pick(VCardProperty::Bday)?;
         let dt = e.values.iter().find_map(|v| v.as_partial_date_time())?;
-        let year = match dt.year {
-            Some(y) if y >= 1900 => y as i32,
-            _ => Local::now().year(),
-        };
-        NaiveDate::from_ymd_opt(year, dt.month? as u32, dt.day? as u32)
+        let year = dt.year.filter(|y| *y >= 1900).map(|y| y as i32);
+        Birthday::new(year, dt.month? as u32, dt.day? as u32)
     }
 
-    fn name(&self) -> Result<Name> {
-        let n = self
-            .pick(VCardProperty::N)
-            .ok_or_else(|| VcardError::Invalid("Missing mandatory N field".into()))?;
-        let parts = texts(n);
+    /// FN is mandatory in vCard 4.0 and N is optional. In lenient mode, a
+    /// missing FN is derived from N so that older cards can be migrated.
+    fn name(&self, strict: bool) -> Result<Name> {
+        let parts = self.pick(VCardProperty::N).map(texts).unwrap_or_default();
         let part = |i: usize| parts.get(i).cloned().unwrap_or_default();
-        let full = self
-            .pick(VCardProperty::Fn)
-            .map(|f| text(f).trim().to_string())
-            .unwrap_or_default();
+        let full = match self.pick(VCardProperty::Fn) {
+            Some(f) => text(f).trim().to_string(),
+            None if strict => return Err(VcardError::Invalid("Missing mandatory FN field".into())),
+            None => String::new(),
+        };
         Ok(Name {
             full,
             family: part(0),
@@ -122,6 +187,7 @@ impl Card {
                 (!address.is_empty()).then(|| EmailAddress {
                     address,
                     preferred: is_pref(e),
+                    types: normalize_types(types(e), &EMAIL_TYPES),
                 })
             })
             .collect()
@@ -130,27 +196,14 @@ impl Card {
     fn telephones(&self) -> Vec<PhoneNumber> {
         self.named(&VCardProperty::Tel)
             .filter_map(|e| {
-                let number = text(e).trim().to_string();
+                let value = text(e);
+                let number = normalize_number(value.strip_prefix("tel:").unwrap_or(&value));
                 if number.is_empty() {
                     return None;
                 }
-                let mut location: Vec<String> = Vec::new();
-                let mut nonstandard: Vec<String> = Vec::new();
-                for t in types(e) {
-                    match t.as_str() {
-                        "home" | "work" | "cell" | "car" | "pager" => push_uniq(&mut location, t),
-                        "voice" | "fax" | "video" | "msg" | "bbs" | "modem" | "isdn" | "pcs"
-                        | "text" | "textphone" | "pref" => {}
-                        _ => push_uniq(&mut nonstandard, t),
-                    }
-                }
-                for t in nonstandard {
-                    push_uniq(&mut location, t);
-                }
-                let kind = location.concat();
                 Some(PhoneNumber {
                     number,
-                    kind: (!kind.is_empty()).then_some(kind),
+                    types: normalize_types(types(e), &TEL_TYPES),
                     preferred: is_pref(e),
                 })
             })
@@ -275,6 +328,10 @@ impl Card {
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Contact> {
+    decode_with(bytes, true)
+}
+
+fn decode_with(bytes: &[u8], strict: bool) -> Result<Contact> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let text = String::from_utf8_lossy(bytes);
     let card = VCard::parse(text.as_ref())
@@ -282,7 +339,7 @@ pub fn decode(bytes: &[u8]) -> Result<Contact> {
         .map_err(|_| VcardError::Other("Not a valid vCard".into()))?;
     Ok(Contact {
         id: String::new(),
-        name: card.name()?,
+        name: card.name(strict)?,
         nicknames: card.nicknames(),
         email_addresses: card.emails(),
         birthday: card.birthday(),
@@ -313,6 +370,13 @@ fn with_types(mut e: VCardEntry, types: impl IntoIterator<Item = String>) -> VCa
     e
 }
 
+fn with_pref(mut e: VCardEntry, preferred: bool) -> VCardEntry {
+    if preferred {
+        e.add_param(VCardParameter::pref(1u32));
+    }
+    e
+}
+
 /// The display form of a name, used when it has no full name.
 fn formatted(n: &Name) -> String {
     let mut f = [&n.prefix, &n.given, &n.middle, &n.family]
@@ -336,9 +400,9 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
         entries.push(
             VCardEntry::new(VCardProperty::Bday).with_value(VCardValue::PartialDateTime(
                 PartialDateTime {
-                    year: Some(b.year() as u16),
-                    month: Some(b.month() as u8),
-                    day: Some(b.day() as u8),
+                    year: b.year.map(|y| y as u16),
+                    month: Some(b.month as u8),
+                    day: Some(b.day as u8),
                     ..PartialDateTime::default()
                 },
             )),
@@ -364,27 +428,30 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
         if address.is_empty() {
             return Err("EMAIL must have a value".into());
         }
-        let types = e.preferred.then(|| "pref".to_string());
-        entries.push(with_types(
-            entry(VCardProperty::Email, vec![address.into()]),
-            types,
+        entries.push(with_pref(
+            with_types(
+                entry(VCardProperty::Email, vec![address.into()]),
+                normalize_types(e.types.clone(), &EMAIL_TYPES),
+            ),
+            e.preferred,
         ));
     }
 
     for p in &c.phone_numbers {
-        let number = p.number.trim();
+        let number = normalize_number(&p.number);
         if number.is_empty() {
             return Err("TEL must have a value".into());
         }
-        let types = p
-            .kind
-            .iter()
-            .cloned()
-            .chain(p.preferred.then(|| "pref".to_string()));
-        entries.push(with_types(
-            entry(VCardProperty::Tel, vec![number.into()]),
-            types,
-        ));
+        // vCard 4.0 recommends tel: URIs, which need a global number. Other
+        // numbers are written as text, which the spec also allows.
+        let mut e = if is_global_number(&number) {
+            entry(VCardProperty::Tel, vec![format!("tel:{number}")])
+                .with_param(VCardParameter::value(VCardValueType::Uri))
+        } else {
+            entry(VCardProperty::Tel, vec![number])
+        };
+        e = with_types(e, normalize_types(p.types.clone(), &TEL_TYPES));
+        entries.push(with_pref(e, p.preferred));
     }
 
     if !c.nicknames.is_empty() {
@@ -404,7 +471,9 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
     }
 
     for a in &c.postal_addresses {
-        let types = std::iter::once(a.id.clone()).chain(a.preferred.then(|| "pref".to_string()));
+        // vCard 4.0 only defines home and work address types, so other IDs
+        // aren't written and are replaced by a hash when the card is read.
+        let types = is_address_type(&a.id).then(|| a.id.clone());
         let value = [
             &a.po_box,
             "",
@@ -417,29 +486,102 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
         .iter()
         .map(|p| p.to_string())
         .collect();
-        entries.push(with_types(entry(VCardProperty::Adr, value), types));
+        entries.push(with_pref(
+            with_types(entry(VCardProperty::Adr, value), types),
+            a.preferred,
+        ));
     }
 
     for u in &c.urls {
         entries.push(entry(VCardProperty::Url, vec![u.clone()]));
     }
 
-    entries.extend(c.other.iter().cloned());
+    entries.extend(c.other.iter().cloned().map(binary_to_uri));
 
     let mut out = String::new();
     VCard { entries }
-        .write_to(&mut out, VCardVersion::V3_0)
+        .write_to(&mut out, VCardVersion::V4_0)
         .map_err(|e| e.to_string())?;
-    Ok(out.replace("\r\n", "\n"))
+    Ok(out)
+}
+
+/// Turns inline binary data from older cards, such as a vCard 3.0 PHOTO,
+/// into a `data:` URI. calcard can write these itself but escapes the comma
+/// in the URI and keeps the old TYPE media parameter, neither of which is
+/// valid vCard 4.0.
+fn binary_to_uri(mut e: VCardEntry) -> VCardEntry {
+    if !e.values.iter().any(|v| matches!(v, VCardValue::Binary(_))) {
+        return e;
+    }
+    e.params.retain(|p| p.name != VCardParameterName::Type);
+    e.values = e
+        .values
+        .into_iter()
+        .map(|v| match v {
+            VCardValue::Binary(mut b) => {
+                if b.content_type.is_none() {
+                    b.content_type = sniff_media_type(&b.data).map(str::to_string);
+                }
+                VCardValue::Text(VCardValue::Binary(b).into_uri().unwrap_or_default())
+            }
+            v => v,
+        })
+        .collect();
+    e
+}
+
+/// Guesses the media type of untyped embedded data, so its `data:` URI isn't
+/// read as the default `text/plain`.
+fn sniff_media_type(data: &[u8]) -> Option<&'static str> {
+    [
+        (&b"\xFF\xD8\xFF"[..], "image/jpeg"),
+        (b"\x89PNG", "image/png"),
+        (b"GIF8", "image/gif"),
+        (b"MM\x00\x2A", "image/tiff"),
+        (b"II\x2A\x00", "image/tiff"),
+    ]
+    .into_iter()
+    .find(|(magic, _)| data.starts_with(magic))
+    .map(|(_, t)| t)
+}
+
+/// Whether `id` is an address ID that vCard 4.0 can store.
+pub fn is_address_type(id: &str) -> bool {
+    matches!(id, "home" | "work")
+}
+
+/// The result of upgrading a card to vCard 4.0.
+#[derive(Debug, PartialEq)]
+pub struct Migration {
+    /// The upgraded card, or `None` if it was already up to date.
+    pub encoded: Option<String>,
+    /// Address IDs that vCard 4.0 can't store, with their new IDs.
+    pub renamed_addresses: Vec<(String, String)>,
+}
+
+/// Rewrites a card of any version as vCard 4.0. Cards missing FN are
+/// accepted and given one derived from N.
+pub fn migrate(bytes: &[u8]) -> Result<Migration> {
+    let before = decode_with(bytes, false)?;
+    let encoded = encode(&before).map_err(VcardError::Other)?;
+    let after = decode(encoded.as_bytes())?;
+    let renamed_addresses = before
+        .postal_addresses
+        .iter()
+        .zip(&after.postal_addresses)
+        .filter(|(b, a)| b.id != a.id)
+        .map(|(b, a)| (b.id.clone(), a.id.clone()))
+        .collect();
+    let changed = encoded.as_bytes() != bytes;
+    Ok(Migration {
+        encoded: changed.then_some(encoded),
+        renamed_addresses,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, d).unwrap()
-    }
 
     fn bob() -> Contact {
         Contact {
@@ -450,17 +592,18 @@ mod tests {
                 family: "Q Smith".into(),
                 ..Name::default()
             },
-            birthday: Some(date(1980, 2, 3)),
+            birthday: Birthday::new(Some(1980), 2, 3),
             email_addresses: vec![
                 EmailAddress::new("b@x.org"),
                 EmailAddress {
                     address: "c@x.org".into(),
                     preferred: true,
+                    types: vec!["home".into()],
                 },
             ],
             phone_numbers: vec![PhoneNumber {
                 number: "0123".into(),
-                kind: Some("cell".into()),
+                types: vec!["cell".into()],
                 preferred: false,
             }],
             nicknames: vec!["bobby".into(), "bo".into()],
@@ -480,12 +623,12 @@ mod tests {
     }
 
     #[test]
-    fn encodes_vcard_3() {
-        let expected = "BEGIN:VCARD\nVERSION:3.0\nBDAY:1980-02-03\nN:Q Smith;Bob;;;\n\
-            FN:Bob Q Smith\nEMAIL:b@x.org\nEMAIL;TYPE=pref:c@x.org\nTEL;TYPE=cell:0123\n\
+    fn encodes_vcard_4() {
+        let expected = "BEGIN:VCARD\nVERSION:4.0\nBDAY:19800203\nN:Q Smith;Bob;;;\n\
+            FN:Bob Q Smith\nEMAIL:b@x.org\nEMAIL;TYPE=home;PREF=1:c@x.org\nTEL;TYPE=cell:0123\n\
             NICKNAME:bobby,bo\nORG:Acme\nTITLE:Engineer\nROLE:Mentor\nADR;TYPE=home:;;1 A St;;;AB1;UK\nURL:http://x\n\
             END:VCARD\n";
-        assert_eq!(encode(&bob()).unwrap(), expected);
+        assert_eq!(encode(&bob()).unwrap(), expected.replace('\n', "\r\n"));
     }
 
     #[test]
@@ -502,10 +645,10 @@ mod tests {
             FN:Bob Q Smith\nEMAIL;TYPE=pref:c@x.org\nTEL;TYPE=:123\n\
             NICKNAME:bobby;bo\nADR;TYPE=a1b2c3d,pref:;;1 A St;;;AB1;UK\nEND:VCARD\n";
         let c = decode(card.as_bytes()).unwrap();
-        assert_eq!(c.birthday, Some(date(1980, 2, 3)));
+        assert_eq!(c.birthday, Birthday::new(Some(1980), 2, 3));
         assert_eq!(c.nicknames, vec!["bobby", "bo"]);
         assert!(c.email_addresses[0].preferred);
-        assert_eq!(c.phone_numbers[0].kind, None);
+        assert!(c.phone_numbers[0].types.is_empty());
         assert_eq!(c.postal_addresses[0].id, "a1b2c3d");
         assert!(c.postal_addresses[0].preferred);
     }
@@ -518,7 +661,7 @@ mod tests {
         let c = decode(card.as_bytes()).unwrap();
         assert_eq!(c.name.full, "Jörg Müller");
         assert_eq!(c.name.family, "Müller");
-        assert_eq!(c.phone_numbers[0].kind.as_deref(), Some("cell"));
+        assert_eq!(c.phone_numbers[0].types, vec!["cell"]);
         assert!(c.phone_numbers[0].preferred);
     }
 
@@ -551,17 +694,109 @@ mod tests {
     }
 
     #[test]
-    fn missing_n_is_invalid() {
-        let card = "BEGIN:VCARD\nVERSION:3.0\nFN:Bob\nEND:VCARD\n";
+    fn missing_fn_is_invalid() {
+        let card = "BEGIN:VCARD\nVERSION:4.0\nN:;Bob;;;\nEND:VCARD\n";
         assert_eq!(
             decode(card.as_bytes()),
-            Err(VcardError::Invalid("Missing mandatory N field".into()))
+            Err(VcardError::Invalid("Missing mandatory FN field".into()))
+        );
+    }
+
+    #[test]
+    fn n_is_optional() {
+        let card = "BEGIN:VCARD\nVERSION:4.0\nFN:Bob\nEND:VCARD\n";
+        let c = decode(card.as_bytes()).unwrap();
+        assert_eq!(c.name.full, "Bob");
+        assert_eq!(c.name.given, "");
+    }
+
+    #[test]
+    fn yearless_birthdays() {
+        let mut c = bob();
+        c.birthday = Birthday::new(None, 2, 29);
+        let out = encode(&c).unwrap();
+        assert!(out.contains("BDAY:--0229\r\n"), "{out}");
+        assert_eq!(decode(out.as_bytes()).unwrap().birthday, c.birthday);
+        let apple = "BEGIN:VCARD\nVERSION:3.0\nFN:Bob\nBDAY:1604-02-03\nEND:VCARD\n";
+        assert_eq!(
+            decode(apple.as_bytes()).unwrap().birthday,
+            Birthday::new(None, 2, 3)
+        );
+    }
+
+    #[test]
+    fn only_home_and_work_address_types_are_written() {
+        let mut c = bob();
+        c.postal_addresses[0].preferred = true;
+        c.postal_addresses.push(PostalAddress {
+            id: "holiday".into(),
+            street: "2 B St".into(),
+            ..PostalAddress::default()
+        });
+        let out = encode(&c).unwrap();
+        assert!(out.contains("ADR;TYPE=home;PREF=1:"), "{out}");
+        assert!(out.contains("ADR:;;2 B St;"), "{out}");
+        assert!(!out.contains("holiday"), "{out}");
+    }
+
+    #[test]
+    fn converts_apple_types() {
+        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Bob\r\n\
+            EMAIL;type=INTERNET;type=HOME;type=pref:b@x.org\r\n\
+            TEL;type=CELL;type=VOICE;type=pref:+46 76 144 29 92\r\n\
+            TEL;type=MAIN:0761 442 992\r\nTEL;type=iPhone:123\r\nEND:VCARD\r\n";
+        let c = decode(card.as_bytes()).unwrap();
+        assert_eq!(c.email_addresses[0].types, vec!["home"]);
+        assert_eq!(c.phone_numbers[0].types, vec!["cell", "voice"]);
+        assert_eq!(c.phone_numbers[0].number, "+46761442992");
+        assert_eq!(c.phone_numbers[1].types, vec!["main-number"]);
+        assert_eq!(c.phone_numbers[2].types, vec!["x-iphone"]);
+        let out = encode(&c).unwrap();
+        for line in [
+            "EMAIL;TYPE=home;PREF=1:b@x.org\r\n",
+            "TEL;VALUE=URI;TYPE=cell,voice;PREF=1:tel:+46761442992\r\n",
+            "TEL;TYPE=main-number:0761442992\r\n",
+            "TEL;TYPE=x-iphone:123\r\n",
+        ] {
+            assert!(out.contains(line), "{line:?} missing from:\n{out}");
+        }
+        assert_eq!(decode(out.as_bytes()).unwrap(), c);
+    }
+
+    #[test]
+    fn migrates_older_cards() {
+        let card = "BEGIN:VCARD\nVERSION:3.0\nN:Smith;Bob;;;\nEMAIL;TYPE=pref:b@x.org\n\
+            ADR;TYPE=holiday:;;1 A St;;;;\nPHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQ\nEND:VCARD\n";
+        let m = migrate(card.as_bytes()).unwrap();
+        let out = m.encoded.unwrap();
+        for line in [
+            "VERSION:4.0",
+            "FN:Bob Smith",
+            "EMAIL;PREF=1:b@x.org",
+            "PHOTO:data:image/jpeg;base64,/9j/4AAQ",
+        ] {
+            assert!(out.contains(line), "{line} missing from:\n{out}");
+        }
+        let tiff = "BEGIN:VCARD\nVERSION:3.0\nFN:Bob\nPHOTO;ENCODING=b:TU0AKgAKxEi87qv/\nEND:VCARD\n";
+        let tiff = migrate(tiff.as_bytes()).unwrap().encoded.unwrap();
+        assert!(
+            tiff.contains("PHOTO:data:image/tiff;base64,TU0AKgAK"),
+            "{tiff}"
+        );
+        assert_eq!(m.renamed_addresses.len(), 1);
+        assert_eq!(m.renamed_addresses[0].0, "holiday");
+        assert_eq!(
+            migrate(out.as_bytes()).unwrap(),
+            Migration {
+                encoded: None,
+                renamed_addresses: vec![],
+            }
         );
     }
 
     #[test]
     fn hashes_unlabelled_addresses() {
-        let card = "BEGIN:VCARD\nVERSION:3.0\nN:;Bob;;;\nADR:;;1 A St;;;;\nEND:VCARD\n";
+        let card = "BEGIN:VCARD\nVERSION:4.0\nFN:Bob\nADR:;;1 A St;;;;\nEND:VCARD\n";
         let contact = decode(card.as_bytes()).unwrap();
         assert_eq!(contact.postal_addresses[0].id.len(), 7);
     }

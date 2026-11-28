@@ -99,7 +99,7 @@ pub fn address_book_ages(book: &AddressBook, colors: &Colors, today: NaiveDate) 
 
 pub fn address_book_birthdays(book: &AddressBook, colors: &Colors) -> String {
     list(book, "birthday", colors, |c| {
-        c.birthday.map(date_string).unwrap_or_default()
+        c.birthday.map(|b| b.to_string()).unwrap_or_default()
     })
 }
 
@@ -224,7 +224,7 @@ pub fn contact_age(c: &Contact, colors: &Colors, today: NaiveDate) -> String {
 }
 
 pub fn contact_birthday(c: &Contact, colors: &Colors) -> String {
-    let b = c.birthday.map(date_string).unwrap_or_default();
+    let b = c.birthday.map(|b| b.to_string()).unwrap_or_default();
     colorize_key(b, colors, "birthday")
 }
 
@@ -267,9 +267,10 @@ pub fn contact_email_addresses(c: &Contact, colors: &Colors) -> String {
 pub fn contact_phone_numbers(c: &Contact, colors: &Colors) -> String {
     let mut table = Table::new(&["star", "phone_numbers", "type"], colors);
     for p in &c.phone_numbers {
-        let kind = match p.kind.as_deref() {
-            None | Some("") => String::new(),
-            Some(k) => format!("({k})"),
+        let kind = if p.types.is_empty() {
+            String::new()
+        } else {
+            format!("({})", p.types.join(","))
         };
         table.add_row(vec![star(p.preferred), p.number.clone(), kind]);
     }
@@ -331,7 +332,7 @@ pub fn contact_full(c: &Contact) -> String {
 
     if let Some(b) = c.birthday {
         lines.push(String::new());
-        lines.push(format!("  {:<12} {}", "Birthday", date_string(b)));
+        lines.push(format!("  {:<12} {}", "Birthday", b));
     }
 
     let push_list = |lines: &mut Vec<String>, label: &str, list: &[String]| {
@@ -406,7 +407,7 @@ pub fn custom_contact(format: &str, c: &Contact, today: NaiveDate) -> String {
         'i' => Some(c.id.clone()),
         'N' => Some(c.name.full.clone()),
         'a' => c.age(today).map(|a| a.to_string()),
-        'b' => c.birthday.map(date_string),
+        'b' => c.birthday.map(|b| b.to_string()),
         'k' => c.nicknames.first().cloned(),
         'e' => c.main_email_address().map(|e| e.address.clone()),
         'o' => c.organizations.first().cloned(),

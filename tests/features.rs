@@ -445,6 +445,15 @@ fn vcard_includes(w: &mut PplWorld, id: String, line: String) {
     );
 }
 
+#[given(regex = r"^(bob)'s vcard is:$")]
+#[when(regex = r"^(bob)'s vcard is:$")]
+#[then(regex = r"^(bob)'s vcard is:$")]
+fn write_vcard(w: &mut PplWorld, step: &Step, id: String) {
+    let vcard = step.docstring.as_deref().unwrap_or_default();
+    let vcard = vcard.strip_prefix('\n').unwrap_or(vcard);
+    std::fs::write(w.cwd().join(format!("{id}.vcf")), vcard).unwrap();
+}
+
 #[given(regex = r#"^(bob)'s name is "([^"]+)"$"#)]
 #[when(regex = r#"^(bob)'s name is "([^"]+)"$"#)]
 #[then(regex = r#"^(bob)'s name is "([^"]+)"$"#)]

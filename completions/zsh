@@ -15,6 +15,7 @@ _1st_arguments=(
   "email:Show or change a contact's email address"
   "init:Create an empty address book"
   "ls:List all contacts"
+  "migrate:Upgrade every contact to vCard 4.0"
   "mutt:Integration with mutt's query_command"
   "mv:Rename a contact"
   "name:List, show or change names"
