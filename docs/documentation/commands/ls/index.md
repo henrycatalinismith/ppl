@@ -25,9 +25,11 @@ Pass one or more `field:value` filters to only list matching contacts. Values
 are matched case-insensitively, and when several filters are given a contact
 must match all of them.
 
-    org:<name>   Organization
+    org:<name>        Organization
+    cat:<category>    Category (also `category:<category>`)
 
-For example, `ppl ls org:acme` lists everyone at Acme.
+For example, `ppl ls org:acme` lists everyone at Acme, and
+`ppl ls cat:friends` lists everyone in the "friends" category.
 
 ### Formatting Options
 

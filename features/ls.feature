@@ -35,6 +35,13 @@ Feature: ppl ls
     Given I am in the same address book as before
     Then running "ppl ls org:acme org:globex" should output 0 lines
 
+  Scenario: Filter by category
+    Given I am in the same address book as before
+    And I run "ppl cat alice Friends"
+    Then running "ppl ls cat:friends --format '%i'" should output 1 line
+    And the 1st line should be "alice"
+    And running "ppl ls category:FRIENDS --format '%i'" should output 1 line
+
   Scenario: Unknown filter field
     Given I am in the same address book as before
     When I run "ppl ls foo:bar"

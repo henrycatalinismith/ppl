@@ -112,6 +112,7 @@ pub struct Contact {
     pub roles: Vec<String>,
     pub postal_addresses: Vec<PostalAddress>,
     pub urls: Vec<String>,
+    pub categories: Vec<String>,
     /// vCard properties ppl doesn't manage, such as PHOTO, NOTE and UID,
     /// kept so that saving a contact doesn't lose them.
     pub other: Vec<VCardEntry>,

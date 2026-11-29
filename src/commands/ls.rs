@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Args)]
 pub(super) struct LsOptions {
-    /// only list contacts matching every filter, e.g. org:acme
+    /// only list contacts matching every filter, e.g. org:acme or cat:friends
     #[arg(value_name = "field:value")]
     filters: Vec<String>,
     /// specify a custom output format
@@ -15,6 +15,7 @@ pub(super) struct LsOptions {
 
 enum Filter {
     Org(String),
+    Category(String),
 }
 
 impl Filter {
@@ -24,6 +25,7 @@ impl Filter {
             .ok_or_else(|| Error::Other(format!("invalid filter: {s} (expected field:value)")))?;
         match field {
             "org" => Ok(Filter::Org(value.to_lowercase())),
+            "cat" | "category" => Ok(Filter::Category(value.to_lowercase())),
             _ => Err(Error::Other(format!("unknown filter field: {field}"))),
         }
     }
@@ -34,6 +36,10 @@ impl Filter {
                 .organizations
                 .iter()
                 .any(|o| o.to_lowercase() == *value),
+            Filter::Category(value) => contact
+                .categories
+                .iter()
+                .any(|c| c.to_lowercase() == *value),
         }
     }
 }

@@ -202,6 +202,7 @@ __ppl_commands_needing_contact_ids()
 {
   echo "age"
   echo "bday"
+  echo "cat"
   echo "email"
   echo "mv"
   echo "name"
@@ -228,6 +229,7 @@ __ppl_commands()
   echo "age"
   echo "bday"
   echo "bdays"
+  echo "cat"
   echo "completion"
   echo "email"
   echo "grep"

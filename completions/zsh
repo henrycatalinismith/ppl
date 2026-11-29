@@ -11,6 +11,7 @@ _1st_arguments=(
   "age:List or show contacts's ages"
   "bday:List, show or change birthdays"
   "bdays:List upcoming birthdays"
+  "cat:List, show or change categories"
   "completion:Output shell completion function"
   "email:Show or change a contact's email address"
   "init:Create an empty address book"
@@ -49,7 +50,7 @@ fi
 
 # Commands which take nicknames
 local -a nick_cmds
-nick_cmds=(age bday email mv name nick org phone post rm role show title url)
+nick_cmds=(age bday cat email mv name nick org phone post rm role show title url)
 
 # Complete nick names if appropriate
 if (( CURRENT == 2 )) && [[ -n ${(M)nick_cmds:#${words[1]}} ]] ; then

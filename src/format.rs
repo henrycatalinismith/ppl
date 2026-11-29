@@ -151,6 +151,10 @@ pub fn address_book_nicknames(book: &AddressBook, colors: &Colors) -> String {
     list(book, "nicknames", colors, |c| c.nicknames.join(", "))
 }
 
+pub fn address_book_categories(book: &AddressBook, colors: &Colors) -> String {
+    list(book, "categories", colors, |c| c.categories.join(", "))
+}
+
 pub fn address_book_organizations(book: &AddressBook, colors: &Colors) -> String {
     list(book, "organizations", colors, |c| {
         c.organizations.join(", ")
@@ -230,6 +234,10 @@ pub fn contact_birthday(c: &Contact, colors: &Colors) -> String {
 
 pub fn contact_nicknames(c: &Contact, colors: &Colors) -> String {
     colorize_key(c.nicknames.join("\n"), colors, "nicknames")
+}
+
+pub fn contact_categories(c: &Contact, colors: &Colors) -> String {
+    colorize_key(c.categories.join("\n"), colors, "categories")
 }
 
 pub fn contact_organizations(c: &Contact, colors: &Colors) -> String {
@@ -368,6 +376,7 @@ pub fn contact_full(c: &Contact) -> String {
     }
 
     push_list(&mut lines, "URLs", &c.urls);
+    push_list(&mut lines, "Categories", &c.categories);
 
     lines.join("\n")
 }

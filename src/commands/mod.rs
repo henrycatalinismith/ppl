@@ -3,6 +3,7 @@ mod age;
 mod attribute;
 mod bday;
 mod bdays;
+mod cat;
 mod completion;
 mod email;
 mod init;
@@ -67,6 +68,8 @@ enum Cmd {
     Bday(bday::BdayOptions),
     /// List upcoming birthdays
     Bdays(bdays::BdaysOptions),
+    /// List, show or change categories
+    Cat(cat::CatOptions),
     /// Output shell completion function
     Completion(completion::CompletionOptions),
     /// Show or change a contact's email address
@@ -282,6 +285,7 @@ impl App {
             Cmd::Mv(o) => self.mv(&o),
             Cmd::Name(o) => self.name(&o),
             Cmd::Nick(o) => self.nick(&o),
+            Cmd::Cat(o) => self.cat(&o),
             Cmd::Org(o) => self.org(&o),
             Cmd::Phone(o) => self.phone(&o),
             Cmd::Post(o) => self.post(&o),

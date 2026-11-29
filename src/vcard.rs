@@ -276,6 +276,21 @@ impl Card {
         all
     }
 
+    fn categories(&self) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for e in self.named(&VCardProperty::Categories) {
+            for t in texts(e) {
+                for c in t.split(',') {
+                    let c = c.trim();
+                    if !c.is_empty() {
+                        push_uniq(&mut all, c.to_string());
+                    }
+                }
+            }
+        }
+        all
+    }
+
     fn organizations(&self) -> Vec<String> {
         self.pick(VCardProperty::Org).map(texts).unwrap_or_default()
     }
@@ -320,6 +335,7 @@ impl Card {
                         | VCardProperty::Adr
                         | VCardProperty::Url
                         | VCardProperty::Bday
+                        | VCardProperty::Categories
                 )
             })
             .cloned()
@@ -349,6 +365,7 @@ fn decode_with(bytes: &[u8], strict: bool) -> Result<Contact> {
         roles: card.roles(),
         postal_addresses: card.addresses(),
         urls: card.urls(),
+        categories: card.categories(),
         other: card.other(),
     })
 }
@@ -496,6 +513,10 @@ pub fn encode(c: &Contact) -> std::result::Result<String, String> {
         entries.push(entry(VCardProperty::Url, vec![u.clone()]));
     }
 
+    if !c.categories.is_empty() {
+        entries.push(entry(VCardProperty::Categories, c.categories.clone()));
+    }
+
     entries.extend(c.other.iter().cloned().map(binary_to_uri));
 
     let mut out = String::new();
@@ -618,6 +639,7 @@ mod tests {
                 ..PostalAddress::default()
             }],
             urls: vec!["http://x".into()],
+            categories: vec!["friends".into(), "work".into()],
             other: vec![],
         }
     }
@@ -627,7 +649,7 @@ mod tests {
         let expected = "BEGIN:VCARD\nVERSION:4.0\nBDAY:19800203\nN:Q Smith;Bob;;;\n\
             FN:Bob Q Smith\nEMAIL:b@x.org\nEMAIL;TYPE=home;PREF=1:c@x.org\nTEL;TYPE=cell:0123\n\
             NICKNAME:bobby,bo\nORG:Acme\nTITLE:Engineer\nROLE:Mentor\nADR;TYPE=home:;;1 A St;;;AB1;UK\nURL:http://x\n\
-            END:VCARD\n";
+            CATEGORIES:friends,work\nEND:VCARD\n";
         assert_eq!(encode(&bob()).unwrap(), expected.replace('\n', "\r\n"));
     }
 
@@ -651,6 +673,15 @@ mod tests {
         assert!(c.phone_numbers[0].types.is_empty());
         assert_eq!(c.postal_addresses[0].id, "a1b2c3d");
         assert!(c.postal_addresses[0].preferred);
+    }
+
+    #[test]
+    fn merges_multiple_categories_lines() {
+        let card = "BEGIN:VCARD\nVERSION:4.0\nFN:Bob\nN:;Bob;;;\n\
+            CATEGORIES:friends, work\nCATEGORIES:work,climbing\nEND:VCARD\n";
+        let c = decode(card.as_bytes()).unwrap();
+        assert_eq!(c.categories, vec!["friends", "work", "climbing"]);
+        assert!(c.other.is_empty());
     }
 
     #[test]
